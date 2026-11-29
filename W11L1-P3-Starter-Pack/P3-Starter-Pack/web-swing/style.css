@@ -1,0 +1,56 @@
+:root {
+  color: #f3f8fc;
+  background: #a8c1d6;
+  font-family: system-ui, "Malgun Gothic", sans-serif;
+  --muted: #bfd2df;
+  --panel: #101f30e8;
+  --cyan: #a9f7e5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+#viewport { position: fixed; inset: 0; }
+canvas { display: block; cursor: none; touch-action: none; }
+header, aside, #speedometer {
+  position: fixed;
+  z-index: 1;
+  padding: 12px 16px;
+  border: 1px solid #badefa48;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 4px 22px #17314a4d;
+  pointer-events: none;
+}
+header { top: 18px; left: 18px; max-width: min(360px, calc(100vw - 36px)); }
+h1 { margin: 0 0 6px; font-size: 25px; font-weight: 740; letter-spacing: -0.055em; }
+p { margin: 3px 0; line-height: 1.45; }
+#status { color: var(--cyan); font-weight: 700; }
+#aim { color: var(--muted); font-size: 13px; }
+aside { bottom: 18px; left: 18px; max-width: calc(100vw - 36px); color: var(--muted); font-size: 12px; }
+kbd { font: inherit; color: #fff; font-weight: 700; }
+aside kbd:not(:first-child) { margin-left: 6px; }
+#speedometer { right: 18px; bottom: 18px; min-width: 112px; text-align: right; font-variant-numeric: tabular-nums; }
+#speed { font-size: 29px; font-weight: 700; }
+#speedometer small { color: var(--muted); }
+#cursor {
+  position: fixed;
+  z-index: 3;
+  width: 19px;
+  height: 19px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #f3f8fc;
+  border-radius: 50%;
+  filter: drop-shadow(0 1px 2px #102237);
+  pointer-events: none;
+}
+#cursor::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#cursor[data-aim="available"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
+#cursor[data-aim="blocked"] { border: 2px dashed #ffb1aa; color: #ffb1aa; }
+@media (max-width: 660px) {
+  #speedometer { bottom: 155px; }
+}

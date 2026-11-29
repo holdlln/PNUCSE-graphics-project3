@@ -2,15 +2,13 @@
 // Run a local server in the P3-Starter-Pack folder:  python -m http.server 8000
 // then open http://localhost:8000/web/
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Animator, Dog, Player } from './actors.js';
 import { Ball, makeCollider, mouseRay, rayAABB, rayGround } from './physics.js';
 import { Minimap, RANGE, SIZE } from './minimap.js';
 import { Sound } from './sound.js';
+import { modelPlacer } from './models.js';
 
-const MODELS = '../assets/models/';
 const params = new URLSearchParams(location.search);   // test options: cam, demo, t
 const CLICK_PIXELS = 5;   // a press that moves less than this is a click, not a camera drag
 
@@ -61,32 +59,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 // ------------------------------------------------------------ models
-const loader = new GLTFLoader();
-const cache = new Map();
-function loadGLB(rel) {
-  if (!cache.has(rel)) cache.set(rel, loader.loadAsync(MODELS + rel));
-  return cache.get(rel);
-}
-
-async function place(desc) {
-  const gltf = await loadGLB(desc.model);
-  const kit = desc.model.split('/')[0];
-  // SkeletonUtils.clone also copies bones, so skinned characters can be instanced
-  const obj = SkeletonUtils.clone(gltf.scene);
-  obj.name = desc.model.split('/').pop().replace('.glb', '');
-  obj.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = o.receiveShadow = true;
-      if (o.material.map) o.material.map.magFilter = THREE.NearestFilter;   // crisp color atlas
-    }
-  });
-  obj.position.set(...(desc.pos ?? [0, 0, 0]));
-  obj.rotation.y = THREE.MathUtils.degToRad(desc.rotY ?? 0);
-  obj.scale.setScalar((desc.scale ?? 1) * (data.kitScale[kit] ?? 1));
-  scene.add(obj);
-  return { obj, clips: gltf.animations };
-}
-
+const place = modelPlacer(scene, data.kitScale);
 const props = await Promise.all(data.props.map(place));
 // world-space AABBs (rest pose): picking, and ground-plane colliders (see physics.js)
 for (const p of props) { p.obj.updateMatrixWorld(true); p.box = new THREE.Box3().setFromObject(p.obj); }

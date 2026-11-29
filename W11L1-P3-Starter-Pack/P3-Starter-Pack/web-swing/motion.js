@@ -1,0 +1,151 @@
+import { Vector3 } from 'three';
+
+export const STEP = 1 / 120;
+export const TORSO_HEIGHT = 0.92;
+export const WEB_RANGE = 44;
+export const MIN_WEB_LENGTH = 1.45;
+const GRAVITY = 21;
+const MAX_SPEED = 36;
+const AXES = ['x', 'y', 'z'];
+const SKIN = 0.001;
+
+// Sweep the character's torso point against a box expanded by its body dimensions.
+function sweepBox(start, delta, box) {
+  let enter = -Infinity;
+  let exit = Infinity;
+  let axis = null;
+  for (const key of AXES) {
+    if (Math.abs(delta[key]) < 1e-8) {
+      if (start[key] <= box.min[key] || start[key] >= box.max[key]) return null;
+      continue;
+    }
+    const a = (box.min[key] - start[key]) / delta[key];
+    const b = (box.max[key] - start[key]) / delta[key];
+    const near = Math.min(a, b);
+    if (near > enter) {
+      enter = near;
+      axis = key;
+    }
+    exit = Math.min(exit, Math.max(a, b));
+    if (enter > exit) return null;
+  }
+  if (!axis || enter < 0 || enter > 1) return null;
+  return { time: enter, axis, sign: -Math.sign(delta[axis]) };
+}
+
+export class WebMotion {
+  constructor(spawn, buildings, playRadius) {
+    this.spawn = spawn.clone();
+    this.colliders = buildings.map(({ bounds }) => {
+      const box = bounds.clone().expandByVector(new Vector3(0.33, 0, 0.33));
+      box.min.y -= 0.65;
+      box.max.y += TORSO_HEIGHT;
+      return box;
+    });
+    this.playRadius = playRadius;
+    this.position = new Vector3();
+    this.velocity = new Vector3();
+    this.delta = new Vector3();
+    this.radial = new Vector3();
+    this.target = new Vector3();
+    this.reset();
+  }
+
+  reset() {
+    this.position.copy(this.spawn).y += SKIN;
+    this.velocity.set(0, 0, 0);
+    this.grounded = true;
+    this.release();
+  }
+
+  attach(point) {
+    const length = this.position.distanceTo(point);
+    if (this.anchor || length < MIN_WEB_LENGTH || length > WEB_RANGE) return false;
+    this.anchor = point.clone();
+    this.length = length;
+    this.taut = false;
+    return true;
+  }
+
+  release() {
+    this.anchor = null;
+    this.length = 0;
+    this.reelSpeed = 0;
+    this.taut = false;
+  }
+
+  jump() {
+    if (!this.grounded) return;
+    this.velocity.y = 8.7;
+    this.grounded = false;
+  }
+
+  step(dt, move, reel) {
+    if (this.grounded) {
+      const response = 1 - Math.exp(-(move.lengthSq() ? 7 : 10) * dt);
+      this.velocity.x += (move.x * 7 - this.velocity.x) * response;
+      this.velocity.z += (move.z * 7 - this.velocity.z) * response;
+    } else {
+      this.velocity.addScaledVector(move, (this.anchor ? 13 : 7.5) * dt);
+    }
+    this.velocity.y -= GRAVITY * dt;
+    this.velocity.clampLength(0, MAX_SPEED);
+    this.target.copy(this.position).addScaledVector(this.velocity, dt);
+
+    if (this.anchor) {
+      // Ramp the shortening rate so that reeling feeds inward speed smoothly.
+      this.reelSpeed = reel ? Math.min(this.reelSpeed + 44 * dt, 12) : 0;
+      const previousLength = this.length;
+      this.length = Math.max(MIN_WEB_LENGTH, this.length - this.reelSpeed * dt);
+      const shortened = previousLength - this.length;
+      this.radial.subVectors(this.target, this.anchor);
+      const distance = this.radial.length();
+      this.taut = distance >= this.length;
+      if (this.taut) {
+        this.radial.divideScalar(distance);
+        this.target.copy(this.anchor).addScaledVector(this.radial, this.length);
+        // With an unchanged length, the tangent and inward velocity are preserved.
+        const excess = Math.max(0, this.velocity.dot(this.radial) + shortened / dt);
+        this.velocity.addScaledVector(this.radial, -excess);
+      }
+    }
+
+    this.sweep(this.delta.subVectors(this.target, this.position));
+    // A solid takes precedence if motion and the tether cannot both be satisfied.
+    if (this.anchor && this.position.distanceTo(this.anchor) > this.length + 0.025) this.release();
+  }
+
+  sweep(remaining) {
+    this.grounded = false;
+    for (let pass = 0; pass < 3 && remaining.lengthSq() > 1e-12; pass++) {
+      let contact = null;
+      if (remaining.y < 0) {
+        const groundTime = (TORSO_HEIGHT - this.position.y) / remaining.y;
+        if (groundTime <= 1) contact = { time: Math.max(0, groundTime), axis: 'y', sign: 1 };
+      }
+      for (const axis of ['x', 'z']) {
+        if (!remaining[axis]) continue;
+        const side = Math.sign(remaining[axis]);
+        const time = (side * this.playRadius - this.position[axis]) / remaining[axis];
+        if (time >= 0 && time <= 1 && (!contact || time < contact.time)) {
+          contact = { time, axis, sign: -side };
+        }
+      }
+      for (const box of this.colliders) {
+        const hit = sweepBox(this.position, remaining, box);
+        if (hit && (!contact || hit.time < contact.time)) contact = hit;
+      }
+      if (!contact) {
+        this.position.add(remaining);
+        break;
+      }
+      const { time, axis, sign } = contact;
+      this.position.addScaledVector(remaining, time);
+      this.position[axis] += sign * SKIN;
+      if (this.velocity[axis] * sign < 0) this.velocity[axis] = 0;
+      if (axis === 'y' && sign > 0) this.grounded = true;
+      remaining.multiplyScalar(1 - time);
+      remaining[axis] = 0;
+    }
+  }
+}
