@@ -50,7 +50,7 @@ aside kbd:not(:first-child) { margin-left: 6px; }
   background: currentColor;
 }
 #cursor[data-aim="surface"], #cursor[data-aim="front"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
-#cursor[data-aim="air"] { border: 2px dashed #bbdcff; color: #bbdcff; }
+#cursor[data-aim="miss"] { border: 2px dashed #c9d2de; color: #c9d2de; }
 @media (max-width: 660px) {
   #speedometer { bottom: 155px; }
 }

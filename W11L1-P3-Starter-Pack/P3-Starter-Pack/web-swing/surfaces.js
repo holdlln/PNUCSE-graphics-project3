@@ -1,4 +1,4 @@
-import { Box3, Ray, Sphere, Vector3 } from 'three';
+import { Box3, Ray, Vector3 } from 'three';
 import { rayAABB } from '../web/physics.js';
 
 const EPSILON = 1e-8;
@@ -77,17 +77,10 @@ export function firstOnSegment(from, to, buildings) {
   return firstSurface(segment, buildings, END_MARGIN, length - END_MARGIN);
 }
 
-const rangeSphere = new Sphere();
-const rangePoint = new Vector3();
-const AIR_WEB_LENGTH = 24;
-
-export function findWebTarget(ray, player, surfaces, occluders, range) {
-  rangeSphere.set(player, range);
-  if (!ray.intersectSphere(rangeSphere, rangePoint)) return null;
-  const hit = firstSurface(ray, surfaces, EPSILON, ray.origin.distanceTo(rangePoint) + EPSILON);
-  rangeSphere.radius = Math.min(AIR_WEB_LENGTH, range);
-  const point = hit?.point ?? ray.intersectSphere(rangeSphere, new Vector3()) ?? rangePoint.clone();
-  const front = firstOnSegment(player, point, occluders);
+export function findWebTarget(ray, player, surfaces, occluders) {
+  const hit = firstSurface(ray, surfaces);
+  if (!hit) return null;
+  const front = firstOnSegment(player, hit.point, occluders);
   if (front) return { ...front, kind: 'front' };
-  return hit ? { ...hit, kind: 'surface' } : { point, kind: 'air' };
+  return { ...hit, kind: 'surface' };
 }

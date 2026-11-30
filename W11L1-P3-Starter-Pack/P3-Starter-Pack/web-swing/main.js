@@ -3,7 +3,7 @@ import { Animator, headingOf, turnToward } from '../web/actors.js';
 import { mouseRay } from '../web/physics.js';
 import { Sound } from '../web/sound.js';
 import { loadCity } from './city.js';
-import { STEP, TORSO_HEIGHT, WEB_RANGE, WebMotion } from './motion.js';
+import { STEP, TORSO_HEIGHT, WebMotion } from './motion.js';
 import { findWebTarget, firstOnSegment } from './surfaces.js';
 
 const viewport = document.getElementById('viewport');
@@ -234,13 +234,12 @@ function cursorCoordinate(value, size) {
 }
 function aimAtCursor(x, y) {
   const ray = mouseRay(x, y, viewport.clientWidth, viewport.clientHeight, camera);
-  return findWebTarget(ray, motion.position, surfaces, buildings, WEB_RANGE);
+  return findWebTarget(ray, motion.position, surfaces, buildings);
 }
 
 const aimMessages = {
   surface: 'E · 표면에 연결',
   front: 'E · 사이를 가린 건물 앞면에 연결',
-  air: 'E · 공중에 고정',
 };
 function showNotice(message, duration = 0.95) {
   shotNotice = message;
@@ -251,7 +250,11 @@ function fireWeb() {
   if (motion.anchor) return;
   const aim = aimAtCursor(cursorCoordinate(pointer.x, viewport.clientWidth),
     cursorCoordinate(pointer.y, viewport.clientHeight));
-  if (aim && motion.attach(aim.point)) {
+  if (!aim) {
+    showNotice('허공에는 줄을 걸 수 없습니다.');
+    return;
+  }
+  if (motion.attach(aim.point)) {
     webAge = 0;
     flashTime = 0;
     noticeTime = 0;
@@ -335,7 +338,7 @@ function showHUD(reeling) {
   cursor.hidden = !pointerVisible || turning;
   cursor.style.left = `${x}px`;
   cursor.style.top = `${y}px`;
-  cursor.dataset.aim = aim?.kind ?? 'attached';
+  cursor.dataset.aim = motion.anchor ? 'attached' : (aim?.kind ?? 'miss');
   let active = motion.grounded ? 'grounded' : 'flight';
   let message = motion.grounded ? '이동 · Space로 점프' : '자유 비행';
   if (motion.anchor) {
@@ -345,7 +348,7 @@ function showHUD(reeling) {
   }
   viewport.dataset.state = active;
   if (status.textContent !== message) status.textContent = message;
-  let hint = aimMessages[aim?.kind] ?? 'E · 조준 방향에 연결';
+  let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
   if (motion.anchor) hint = `줄 ${motion.length.toFixed(1)} m · E를 놓으면 해제`;
   if (noticeTime > 0) hint = shotNotice;
   if (!document.hasFocus()) hint = motion.anchor ? '연결 유지 · 화면을 클릭해 조작 계속' : '화면을 클릭한 뒤 E를 누른 채 유지';

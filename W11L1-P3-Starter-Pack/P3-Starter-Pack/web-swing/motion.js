@@ -2,7 +2,6 @@ import { Vector3 } from 'three';
 
 export const STEP = 1 / 120;
 export const TORSO_HEIGHT = 0.92;
-export const WEB_RANGE = 44;
 export const MIN_WEB_LENGTH = 1.45;
 const GRAVITY = 21;
 const MAX_SPEED = 36;
@@ -63,7 +62,7 @@ export class WebMotion {
 
   attach(point) {
     const length = this.position.distanceTo(point);
-    if (this.anchor || !Number.isFinite(length) || length > WEB_RANGE + SKIN) return false;
+    if (this.anchor || !Number.isFinite(length)) return false;
     this.anchor = point.clone();
     this.length = Math.max(MIN_WEB_LENGTH, length);
     this.taut = false;

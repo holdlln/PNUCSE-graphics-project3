@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>도시 웹 스윙</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=3">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=2",
-        "./city.js": "./city.js?v=2",
-        "./motion.js": "./motion.js?v=2",
-        "./surfaces.js": "./surfaces.js?v=2"
+        "./main.js": "./main.js?v=3",
+        "./city.js": "./city.js?v=3",
+        "./motion.js": "./motion.js?v=3",
+        "./surfaces.js": "./surfaces.js?v=3"
       }
     }
   </script>
@@ -25,7 +25,7 @@
   <header>
     <h1>도시 웹 스윙</h1>
     <p id="status" role="status">도시를 불러오는 중…</p>
-    <p id="aim">커서로 조준하고 E를 누르세요.</p>
+    <p id="aim">건물, 지면 또는 소품을 조준하고 E를 누르세요.</p>
   </header>
   <div id="cursor" hidden aria-hidden="true"></div>
   <aside aria-label="조작 안내">
