@@ -234,12 +234,12 @@ function cursorCoordinate(value, size) {
 }
 function aimAtCursor(x, y) {
   const ray = mouseRay(x, y, viewport.clientWidth, viewport.clientHeight, camera);
-  return findWebTarget(ray, motion.position, surfaces, buildings);
+  return findWebTarget(ray, motion.position, surfaces);
 }
 
 const aimMessages = {
   surface: 'E · 표면에 연결',
-  front: 'E · 사이를 가린 건물 앞면에 연결',
+  blocked: '장애물에 가려 연결할 수 없습니다.',
 };
 function showNotice(message, duration = 0.95) {
   shotNotice = message;
@@ -252,6 +252,10 @@ function fireWeb() {
     cursorCoordinate(pointer.y, viewport.clientHeight));
   if (!aim) {
     showNotice('허공에는 줄을 걸 수 없습니다.');
+    return;
+  }
+  if (aim.kind === 'blocked') {
+    noticeTime = 0;
     return;
   }
   if (motion.attach(aim.point)) {
@@ -338,7 +342,9 @@ function showHUD(reeling) {
   cursor.hidden = !pointerVisible || turning;
   cursor.style.left = `${x}px`;
   cursor.style.top = `${y}px`;
-  cursor.dataset.aim = motion.anchor ? 'attached' : (aim?.kind ?? 'miss');
+  const aimKind = motion.anchor ? 'attached' : (aim?.kind ?? 'miss');
+  cursor.dataset.aim = aimKind;
+  aimLabel.dataset.aim = aimKind;
   let active = motion.grounded ? 'grounded' : 'flight';
   let message = motion.grounded ? '이동 · Space로 점프' : '자유 비행';
   if (motion.anchor) {

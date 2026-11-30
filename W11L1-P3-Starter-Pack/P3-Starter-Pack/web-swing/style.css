@@ -49,7 +49,9 @@ aside kbd:not(:first-child) { margin-left: 6px; }
   border-radius: 50%;
   background: currentColor;
 }
-#cursor[data-aim="surface"], #cursor[data-aim="front"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
+#cursor[data-aim="surface"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
+#cursor[data-aim="blocked"] { border: 2px solid #ff6e76; color: #ff6e76; }
+#aim[data-aim="blocked"] { color: #ff9da2; }
 #cursor[data-aim="miss"] { border: 2px dashed #c9d2de; color: #c9d2de; }
 @media (max-width: 660px) {
   #speedometer { bottom: 155px; }

@@ -69,18 +69,17 @@ export function firstSurface(ray, surfaces, near = EPSILON, far = Infinity) {
 }
 
 const segment = new Ray();
-export function firstOnSegment(from, to, buildings) {
+export function firstOnSegment(from, to, surfaces) {
   const length = segment.direction.subVectors(to, from).length();
   if (length <= 2 * END_MARGIN) return null;
   segment.origin.copy(from);
   segment.direction.multiplyScalar(1 / length);
-  return firstSurface(segment, buildings, END_MARGIN, length - END_MARGIN);
+  return firstSurface(segment, surfaces, END_MARGIN, length - END_MARGIN);
 }
 
-export function findWebTarget(ray, player, surfaces, occluders) {
+export function findWebTarget(ray, player, surfaces) {
   const hit = firstSurface(ray, surfaces);
   if (!hit) return null;
-  const front = firstOnSegment(player, hit.point, occluders);
-  if (front) return { ...front, kind: 'front' };
-  return { ...hit, kind: 'surface' };
+  const blocked = firstOnSegment(player, hit.point, surfaces) !== null;
+  return { ...hit, kind: blocked ? 'blocked' : 'surface' };
 }
