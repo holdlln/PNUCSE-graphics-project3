@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { modelPlacer } from '../web/models.js';
 import { CITY_SIZE, createDistrict } from './district.js';
+import { createLandmark } from './landmark.js';
 import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
 
@@ -66,7 +67,7 @@ export async function loadCity(scene, renderer) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const { props, streets, blocks, spawnTower } = createDistrict(data.props);
+  const { props, streets, blocks, landmarkPosition } = createDistrict(data.props);
   const pavement = new THREE.MeshStandardMaterial({
     color: '#989fa4', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
@@ -105,13 +106,14 @@ export async function loadCity(scene, renderer) {
     place({ ...data.player, pos: [0, 0, 0], rotY: 0 }),
   ]);
   addInstances(scene, batches);
-  const roof = loaded.find(({ desc }) => desc === spawnTower).surface.bounds;
-  const spawn = roof.getCenter(new THREE.Vector3());
-  spawn.y = roof.max.y + TORSO_HEIGHT;
-  spawn.z = roof.min.z + 0.75;
-  const buildings = loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface);
-  const surfaces = [...loaded.map(({ surface }) => surface), ...streetSurfaces, ...blockSurfaces,
+  const { model, solids, spawnFeet } = createLandmark(landmarkPosition);
+  scene.add(model);
+  // Separate the setbacks so their roofs remain walkable around the narrower tiers.
+  const landmarkSurfaces = solids.map((mesh) => meshSurface(mesh, model.name));
+  const spawn = spawnFeet.clone().add(new THREE.Vector3(0, TORSO_HEIGHT, 0));
+  const buildings = [...loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface), ...landmarkSurfaces];
+  const surfaces = [...loaded.map(({ surface }) => surface), ...landmarkSurfaces, ...streetSurfaces, ...blockSurfaces,
     meshSurface(ground, 'ground')];
   return { character, spawn, buildings, surfaces, playRadius: CITY_SIZE / 2 - 0.5,
-    viewDistance: Math.hypot(CITY_SIZE, CITY_SIZE) + Math.max(...props.map(({ height }) => height ?? 0)) + 30 };
+    viewDistance: Math.hypot(CITY_SIZE, CITY_SIZE) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
 }

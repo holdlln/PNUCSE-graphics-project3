@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>도시 웹 스윙</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=8",
-        "./city.js": "./city.js?v=8",
-        "./district.js": "./district.js?v=8",
-        "./motion.js": "./motion.js?v=8",
-        "./surfaces.js": "./surfaces.js?v=8"
+        "./main.js": "./main.js?v=9",
+        "./city.js": "./city.js?v=9",
+        "./district.js": "./district.js?v=9",
+        "./motion.js": "./motion.js?v=9",
+        "./surfaces.js": "./surfaces.js?v=9",
+        "./landmark.js": "./landmark.js?v=9"
       }
     }
   </script>
@@ -33,7 +34,7 @@
     <p><kbd>E</kbd> 누르고 걸기 · 놓아서 비행 <kbd>Shift</kbd> 줄 감기</p>
     <p><kbd>WASD</kbd> 이동·공중 조향 <kbd>Space</kbd> 점프</p>
     <p><kbd>화면 클릭</kbd> 마우스 시점 <kbd>Esc</kbd> 마우스 해제</p>
-    <p><kbd>휠</kbd> 줌 <kbd>C</kbd> 시점 복귀 <kbd>R</kbd> 시작 옥상 <kbd>M</kbd> 음소거</p>
+    <p><kbd>휠</kbd> 줌 <kbd>C</kbd> 시점 복귀 <kbd>R</kbd> 전망대 복귀 <kbd>M</kbd> 음소거</p>
   </aside>
   <div id="speedometer" aria-hidden="true"><span id="speed">0</span> <small>km/h</small></div>
   <script type="module">

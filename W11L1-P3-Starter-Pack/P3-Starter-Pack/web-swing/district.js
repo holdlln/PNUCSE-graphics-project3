@@ -1,6 +1,7 @@
 const COMMERCIAL = 'city-kit-commercial/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
+const LANDMARK_POSITION = [0, 0, -49];
 const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
 const streetRings = [{
   x: [-120, -72, -24, 24, 72, 120],
@@ -100,12 +101,12 @@ export function createDistrict(starterProps) {
     const scale = prop.model.startsWith(COMMERCIAL) ? 0.64 : 0.69;
     return tower({ ...profile, height: profile.height - 12, scale }, prop.pos, prop.rotY);
   });
-  const spawnTower = tower({ variant: 'a', height: 53, scale: 0.8 }, [51, 0, 8]);
-  props.push(spawnTower, tower({ variant: 'c', height: 68, scale: 0.9 }, [51, 0, -8]));
+  props.push(tower({ variant: 'a', height: 53, scale: 0.8 }, [51, 0, 8]),
+    tower({ variant: 'c', height: 68, scale: 0.9 }, [51, 0, -8]));
 
   const blocks = [];
   for (const [ring, streets] of streetRings.entries()) {
     placeBlockRing(props, blocks, streets.x, streets.z, ring > 0);
   }
-  return { props, streets: createStreets(starterProps), blocks, spawnTower };
+  return { props, streets: createStreets(starterProps), blocks, landmarkPosition: LANDMARK_POSITION };
 }

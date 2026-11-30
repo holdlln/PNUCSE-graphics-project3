@@ -2,7 +2,7 @@
 
 스타터팩 도시에서 화면 중앙으로 조준해 거미줄을 걸고 돌아다니는 컴퓨터그래픽스 P3 자유 이동 프로토타입입니다.
 
-768×768m 도시에서 높이 35~89m의 빌딩 482동을 오갈 수 있습니다. 시작 옥상과 도심 배치를 유지하고, 기존 도로에 외곽 176개 블록을 연결했습니다. 새 블록에는 타워를 두 동씩 배치해 스윙 공간을 남겼습니다.
+768×768m 도시에는 빌딩 482동과 215m 높이의 크라운 타워가 있습니다. 도시에서 가장 높은 크라운 타워의 148m 전망대에서 시작합니다. 도심 도로는 외곽 블록으로 이어집니다.
 
 ## 실행
 
@@ -25,9 +25,9 @@ python -m http.server 8000 --bind 127.0.0.1
 | WASD, Space | 이동·공중 조향, 지면이나 옥상에서 점프 |
 | 화면 클릭 후 마우스 이동, Esc | 시점 회전, 마우스 잠금 해제 |
 | 오른쪽 드래그, 휠, C | 잠금 없이 시점 회전, 확대·축소, 캐릭터 뒤로 카메라 복귀 |
-| R, M | 줄을 놓은 뒤 시작 옥상으로 복귀, 음소거 |
+| R, M | 줄을 놓은 뒤 크라운 타워 전망대로 복귀, 음소거 |
 
-처음에는 높은 벽을 향해 **E**를 누른 채 옥상 가장자리를 넘어가 보세요. 낙하하며 줄이 팽팽해지면 스윙이 시작됩니다. 고도를 확보하려면 **Shift**로 감고, 이어 타려면 **E**를 놓은 뒤 새 표면을 조준해 다시 누릅니다. 빈 하늘을 향하면 연결할 수 없다는 안내가 표시됩니다.
+전망대에서 **E**를 누른 채 **W**로 가장자리를 넘어가 보세요. 낙하하며 줄이 팽팽해지면 스윙이 시작됩니다. 고도를 확보하려면 **Shift**로 감고, 이어 타려면 **E**를 놓은 뒤 새 표면을 조준해 다시 누릅니다. 빈 하늘을 향하면 연결할 수 없다는 안내가 표시됩니다.
 
 캐릭터 높이에서 중앙 조준 방향으로 표면을 찾고, 캐릭터와 표면 사이에 장애물이 있으면 원을 빨갛게 표시하고 발사를 차단합니다. 민트색 원이 보이면 연결할 수 있습니다. 연결 이후에는 시점 회전과 충돌에도 같은 지점이 유지됩니다. 브라우저 밖에서 E를 놓았다면 게임으로 돌아와 한 번 눌렀다 놓으면 연결을 풀 수 있습니다.
 
@@ -39,8 +39,9 @@ python -m http.server 8000 --bind 127.0.0.1
 | --- | --- |
 | [motion.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/motion.js) | 120Hz 이동, 중력, 최대 줄 길이, 감기, 벽과 옥상 충돌 |
 | [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 도시 메시 표면 조준과 선분 가림 판정 |
-| [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 시작 위치 |
-| [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도로 인스턴싱, 렌더링·충돌용 표면 생성 |
+| [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 랜드마크 위치 |
+| [landmark.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/landmark.js) | 크라운 타워의 입면과 첨탑, 전망대 시작 위치 |
+| [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도시 메시 인스턴싱, 렌더링·충돌용 표면 생성 |
 | [main.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/main.js) | 포인터·키보드, 카메라, 줄과 캐릭터 표현, HUD |
 
 [기획과 참고 자료](docs/web-swing-design.md) · [검증 기록과 출처](docs/web-swing-verification.md)

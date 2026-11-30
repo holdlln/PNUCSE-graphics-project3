@@ -181,7 +181,7 @@ function drawWeb(dt, reeling) {
   guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
-const defaults = { yaw: 0.52, pitch: 0.25, distance: 11.5 };
+const defaults = { yaw: 3.015, pitch: 0.415, distance: 11.5 };
 const orbit = { ...defaults };
 const AIM_HEIGHT_ABOVE_TORSO = 0.72;
 const CAMERA_MIN_HEIGHT = 0.30;
