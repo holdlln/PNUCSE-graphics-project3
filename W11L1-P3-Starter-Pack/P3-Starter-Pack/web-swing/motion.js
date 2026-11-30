@@ -5,6 +5,8 @@ export const TORSO_HEIGHT = 0.92;
 export const MIN_WEB_LENGTH = 1.45;
 const GRAVITY = 21;
 const MAX_SPEED = 36;
+const MAX_REEL_SPEED = 22;
+const REEL_ACCELERATION = 80;
 const AXES = ['x', 'y', 'z'];
 const SKIN = 0.001;
 
@@ -102,7 +104,7 @@ export class WebMotion {
 
     if (this.anchor) {
       // Ramp the shortening rate so that reeling feeds inward speed smoothly.
-      this.reelSpeed = reel ? Math.min(this.reelSpeed + 44 * dt, 12) : 0;
+      this.reelSpeed = reel ? Math.min(this.reelSpeed + REEL_ACCELERATION * dt, MAX_REEL_SPEED) : 0;
       const previousLength = this.length;
       this.length = Math.max(MIN_WEB_LENGTH, this.length - this.reelSpeed * dt);
       const shortened = previousLength - this.length;
