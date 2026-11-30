@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Animator, headingOf, turnToward } from '../web/actors.js';
-import { mouseRay } from '../web/physics.js';
 import { Sound } from '../web/sound.js';
 import { loadCity } from './city.js';
 import { STEP, TORSO_HEIGHT, WebMotion } from './motion.js';
@@ -23,9 +22,6 @@ canvas.tabIndex = 0;
 canvas.setAttribute('aria-label', '웹 스윙 조작 화면');
 viewport.append(canvas);
 const keys = new Set();
-const pointer = new THREE.Vector2(-1, -1);
-let pointerVisible = true;
-let turning = false;
 let ready = false;
 
 function isWebKey(event) {
@@ -35,21 +31,24 @@ function isWebKey(event) {
 
 canvas.addEventListener('mousedown', (event) => {
   canvas.focus({ preventScroll: true });
-  setPointer(event);
-  if (event.button === 2) {
-    event.preventDefault();
-    turning = true;
+  if (event.button === 2) event.preventDefault();
+});
+canvas.addEventListener('click', async () => {
+  if (!ready || document.pointerLockElement === canvas) return;
+  try {
+    if (typeof canvas.requestPointerLock === 'function') await canvas.requestPointerLock();
+    else showNotice('오른쪽 버튼을 누른 채 마우스로 시점을 돌리세요.');
+  } catch {
+    showNotice('오른쪽 버튼을 누른 채 마우스로 시점을 돌리세요.');
   }
 });
+document.addEventListener('pointerlockchange', () => {
+  canvas.dataset.mouseLook = String(document.pointerLockElement === canvas);
+});
 addEventListener('mousemove', (event) => {
-  setPointer(event);
-  if (!ready || !turning) return;
+  if (!ready || (document.pointerLockElement !== canvas && !(event.buttons & 2))) return;
   orbit.yaw -= event.movementX * 0.004;
   orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + event.movementY * 0.004, -0.55, 1.3);
-});
-canvas.addEventListener('mouseleave', () => { pointerVisible = false; });
-addEventListener('mouseup', (event) => {
-  if (event.button === 2) turning = false;
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('keydown', (event) => {
@@ -80,8 +79,6 @@ addEventListener('keyup', (event) => {
 });
 addEventListener('blur', () => {
   keys.clear();
-  turning = false;
-  pointerVisible = false;
 });
 
 const scene = new THREE.Scene();
@@ -186,57 +183,55 @@ function drawWeb(dt, reeling) {
 
 const defaults = { yaw: 0.52, pitch: 0.25, distance: 11.5 };
 const orbit = { ...defaults };
-const focus = new THREE.Vector3();
-const subject = new THREE.Vector3();
-const lookGoal = new THREE.Vector3();
-const cameraOffset = new THREE.Vector3();
+const AIM_HEIGHT_ABOVE_TORSO = 0.72;
+const CAMERA_MIN_HEIGHT = 0.30;
+const aimRay = new THREE.Ray();
+const cameraPivot = new THREE.Vector3();
 const cameraGoal = new THREE.Vector3();
+const cameraLookAt = new THREE.Vector3();
+const lookDirection = new THREE.Vector3();
 const forward = new THREE.Vector3();
 const right = new THREE.Vector3();
 const move = new THREE.Vector3();
 let cameraDistance = 0;
+
+function setLookDirection(direction) {
+  const cosine = Math.cos(orbit.pitch);
+  return direction.set(-Math.sin(orbit.yaw) * cosine, -Math.sin(orbit.pitch), -Math.cos(orbit.yaw) * cosine);
+}
+
 function updateCamera(dt, snap = false) {
   const speed = Math.hypot(motion.velocity.x, motion.velocity.z);
   const blend = snap ? 1 : 1 - Math.exp(-10 * dt);
-  subject.copy(renderPosition).y += 0.75;
-  lookGoal.copy(subject).addScaledVector(motion.velocity, 0.095);
-  lookGoal.y = subject.y + THREE.MathUtils.clamp(motion.velocity.y * 0.06, -1.15, 1.15);
-  focus.lerp(lookGoal, blend);
-  const cosine = Math.cos(orbit.pitch);
-  cameraOffset.set(Math.sin(orbit.yaw) * cosine, Math.sin(orbit.pitch), Math.cos(orbit.yaw) * cosine)
-    .multiplyScalar(orbit.distance + Math.min(speed * 0.085, 2));
-  cameraGoal.copy(focus).add(cameraOffset);
-  const wall = firstOnSegment(subject, cameraGoal, buildings);
-  cameraOffset.subVectors(cameraGoal, subject);
-  const room = wall ? Math.max(0.12, wall.distance - 0.45) : cameraOffset.length();
+  cameraPivot.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
+  setLookDirection(lookDirection);
+  const desiredDistance = orbit.distance + Math.min(speed * 0.085, 2);
+  cameraGoal.copy(cameraPivot).addScaledVector(lookDirection, -desiredDistance);
+  const wall = firstOnSegment(cameraPivot, cameraGoal, buildings);
+  let room = wall ? Math.max(0, wall.distance - 0.45) : desiredDistance;
+  if (cameraGoal.y < CAMERA_MIN_HEIGHT) {
+    // Shorten the boom along the aim direction as it approaches the ground.
+    room = Math.min(room, (cameraPivot.y - CAMERA_MIN_HEIGHT) / lookDirection.y);
+  }
   cameraDistance = snap ? room : Math.min(room,
     THREE.MathUtils.lerp(cameraDistance, room, 1 - Math.exp(-6 * dt)));
-  camera.position.copy(subject).addScaledVector(cameraOffset.normalize(), cameraDistance);
-  camera.lookAt(focus);
+  camera.position.copy(cameraPivot).addScaledVector(lookDirection, -cameraDistance);
+  camera.lookAt(cameraLookAt.copy(camera.position).add(lookDirection));
   const fov = THREE.MathUtils.lerp(camera.fov, BASE_FOV + Math.min(speed * 0.3, 9), blend);
   if (fov !== camera.fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
   camera.updateMatrixWorld();
-  avatar.visible = camera.position.distanceToSquared(subject) > 1.25;
+  avatar.visible = cameraDistance * cameraDistance > 1.25;
 }
 
 let shotNotice = '';
 let noticeTime = 0;
-function setPointer(event) {
-  const rect = canvas.getBoundingClientRect();
-  pointerVisible = event.clientX >= rect.left && event.clientX < rect.right &&
-    event.clientY >= rect.top && event.clientY < rect.bottom;
-  if (pointerVisible) pointer.set(event.clientX - rect.left, event.clientY - rect.top);
-}
-
-function cursorCoordinate(value, size) {
-  return value < 0 ? size / 2 : Math.min(value, size - 1);
-}
-function aimAtCursor(x, y) {
-  const ray = mouseRay(x, y, viewport.clientWidth, viewport.clientHeight, camera);
-  return findWebTarget(ray, motion.position, surfaces);
+function aimAtCenter() {
+  aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
+  setLookDirection(aimRay.direction);
+  return findWebTarget(aimRay, motion.position, surfaces);
 }
 
 const aimMessages = {
@@ -250,8 +245,7 @@ function showNotice(message, duration = 0.95) {
 
 function fireWeb() {
   if (motion.anchor) return;
-  const aim = aimAtCursor(cursorCoordinate(pointer.x, viewport.clientWidth),
-    cursorCoordinate(pointer.y, viewport.clientHeight));
+  const aim = aimAtCenter();
   if (!aim) {
     showNotice('허공에는 줄을 걸 수 없습니다.');
     return;
@@ -284,6 +278,7 @@ canvas.addEventListener('wheel', (event) => {
   orbit.distance = THREE.MathUtils.clamp(orbit.distance * 0.9 ** (-Math.sign(event.deltaY)), 4, 28);
 });
 function handleAction(key) {
+  if (key === 'Escape' && document.pointerLockElement === canvas) document.exitPointerLock();
   if (key === 'Space') motion.jump();
   if (key === 'KeyM') {
     sound.toggleMute();
@@ -338,12 +333,7 @@ function updateAvatar(dt) {
 }
 
 function showHUD(reeling) {
-  const x = cursorCoordinate(pointer.x, viewport.clientWidth);
-  const y = cursorCoordinate(pointer.y, viewport.clientHeight);
-  const aim = motion.anchor ? null : aimAtCursor(x, y);
-  cursor.hidden = !pointerVisible || turning;
-  cursor.style.left = `${x}px`;
-  cursor.style.top = `${y}px`;
+  const aim = motion.anchor ? null : aimAtCenter();
   const aimKind = motion.anchor ? 'attached' : (aim?.kind ?? 'miss');
   cursor.dataset.aim = aimKind;
   aimLabel.dataset.aim = aimKind;
@@ -379,6 +369,7 @@ function reset() {
 
 reset();
 ready = true;
+cursor.hidden = false;
 if (keys.has('KeyE')) fireWeb();
 let previous = null;
 renderer.setAnimationLoop((time) => {

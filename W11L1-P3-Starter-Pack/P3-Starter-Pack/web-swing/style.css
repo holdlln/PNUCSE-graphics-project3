@@ -9,7 +9,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; }
 #viewport { position: fixed; inset: 0; }
-canvas { display: block; cursor: none; touch-action: none; }
+canvas { display: block; touch-action: none; }
+canvas[data-mouse-look="true"] { cursor: none; }
 header, aside, #speedometer {
   position: fixed;
   z-index: 1;
@@ -34,6 +35,8 @@ aside kbd:not(:first-child) { margin-left: 6px; }
 #cursor {
   position: fixed;
   z-index: 3;
+  left: 50%;
+  top: 50%;
   width: 19px;
   height: 19px;
   transform: translate(-50%, -50%);
