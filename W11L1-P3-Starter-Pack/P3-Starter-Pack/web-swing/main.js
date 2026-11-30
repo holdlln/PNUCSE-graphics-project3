@@ -238,6 +238,10 @@ const aimMessages = {
   surface: 'E · 표면에 연결',
   blocked: '장애물에 가려 연결할 수 없습니다.',
 };
+const nextAimMessages = {
+  surface: '다음 연결 가능 · E를 놓고 다시 누르기',
+  blocked: '다음 부착점이 가려져 있습니다.',
+};
 function showNotice(message, duration = 0.95) {
   shotNotice = message;
   noticeTime = duration;
@@ -333,8 +337,8 @@ function updateAvatar(dt) {
 }
 
 function showHUD(reeling) {
-  const aim = motion.anchor ? null : aimAtCenter();
-  const aimKind = motion.anchor ? 'attached' : (aim?.kind ?? 'miss');
+  const aim = aimAtCenter();
+  const aimKind = aim?.kind ?? 'miss';
   cursor.dataset.aim = aimKind;
   aimLabel.dataset.aim = aimKind;
   let active = motion.grounded ? 'grounded' : 'flight';
@@ -343,11 +347,12 @@ function showHUD(reeling) {
     active = reeling ? 'reeling' : 'swing';
     if (reeling) message = '줄 감는 중';
     else message = motion.taut ? '스윙 · 줄이 팽팽함' : '스윙 · 줄이 느슨함';
+    message += ` · ${motion.length.toFixed(1)} m`;
   }
   viewport.dataset.state = active;
   if (status.textContent !== message) status.textContent = message;
   let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
-  if (motion.anchor) hint = `줄 ${motion.length.toFixed(1)} m · E를 놓으면 해제`;
+  if (motion.anchor) hint = nextAimMessages[aimKind] ?? '다음 줄을 걸 표면을 조준하세요.';
   if (noticeTime > 0) hint = shotNotice;
   if (!document.hasFocus()) hint = motion.anchor ? '연결 유지 · 화면을 클릭해 조작 계속' : '화면을 클릭한 뒤 E를 누른 채 유지';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
