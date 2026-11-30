@@ -49,8 +49,8 @@ aside kbd:not(:first-child) { margin-left: 6px; }
   border-radius: 50%;
   background: currentColor;
 }
-#cursor[data-aim="available"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
-#cursor[data-aim="blocked"] { border: 2px dashed #ffb1aa; color: #ffb1aa; }
+#cursor[data-aim="surface"], #cursor[data-aim="front"] { border: 2px solid #b1ffdf; color: #b1ffdf; }
+#cursor[data-aim="air"] { border: 2px dashed #bbdcff; color: #bbdcff; }
 @media (max-width: 660px) {
   #speedometer { bottom: 155px; }
 }

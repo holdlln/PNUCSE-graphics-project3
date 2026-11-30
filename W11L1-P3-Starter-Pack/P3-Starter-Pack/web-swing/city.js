@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { modelPlacer } from '../web/models.js';
-import { buildingSurface } from './surfaces.js';
+import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
 
 const commercial = 'city-kit-commercial/';
@@ -48,14 +48,16 @@ export async function loadCity(scene, renderer) {
   const place = modelPlacer(scene, data.kitScale);
   const loaded = await Promise.all(props.map(async (desc) => {
     const { obj } = await place(desc);
-    const building = /\/building-/.test(desc.model) ? buildingSurface(obj, obj.name) : null;
-    return { desc, building };
+    const surface = meshSurface(obj, obj.name);
+    return { desc, surface, solid: /\/building-/.test(desc.model) };
   }));
-  const roof = loaded.find(({ desc }) => desc === southRoof).building.bounds;
+  const roof = loaded.find(({ desc }) => desc === southRoof).surface.bounds;
   const spawn = roof.getCenter(new THREE.Vector3());
   spawn.y = roof.max.y + TORSO_HEIGHT;
   spawn.z = roof.min.z + 0.75;
   const character = await place({ ...data.player, pos: [0, 0, 0], rotY: 0 });
-  return { character, spawn, buildings: loaded.flatMap(({ building }) => building ? [building] : []),
+  const buildings = loaded.filter(({ solid }) => solid).map(({ surface }) => surface);
+  const surfaces = [...loaded.map(({ surface }) => surface), meshSurface(ground, 'ground')];
+  return { character, spawn, buildings, surfaces,
     playRadius: data.ground.size / 2 - 0.5 };
 }

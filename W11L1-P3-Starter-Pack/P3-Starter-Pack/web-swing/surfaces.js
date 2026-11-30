@@ -1,10 +1,10 @@
-import { Box3, Ray, Vector3 } from 'three';
+import { Box3, Ray, Sphere, Vector3 } from 'three';
 import { rayAABB } from '../web/physics.js';
 
 const EPSILON = 1e-8;
 const END_MARGIN = 0.04;
 
-export function buildingSurface(meshRoot, label) {
+export function meshSurface(meshRoot, label) {
   meshRoot.updateWorldMatrix(true, true);
   const bounds = new Box3();
   const triangles = [];
@@ -50,10 +50,10 @@ function triangleDistance(ray, { a, ab, ac }) {
   return ac.dot(q) * inv;
 }
 
-export function firstSurface(ray, buildings, near = EPSILON, far = Infinity) {
+export function firstSurface(ray, surfaces, near = EPSILON, far = Infinity) {
   let nearest = far;
-  let building = null;
-  for (const surface of buildings) {
+  let hit = null;
+  for (const surface of surfaces) {
     if (!surface.bounds.containsPoint(ray.origin)) {
       const entry = rayAABB(ray, surface.bounds);
       if (entry === null || entry >= nearest) continue;
@@ -62,10 +62,10 @@ export function firstSurface(ray, buildings, near = EPSILON, far = Infinity) {
       const distance = triangleDistance(ray, triangle);
       if (distance <= near || distance >= nearest) continue;
       nearest = distance;
-      building = surface;
+      hit = surface;
     }
   }
-  return building ? { building, distance: nearest, point: ray.at(nearest, new Vector3()) } : null;
+  return hit ? { surface: hit, distance: nearest, point: ray.at(nearest, new Vector3()) } : null;
 }
 
 const segment = new Ray();
@@ -75,4 +75,19 @@ export function firstOnSegment(from, to, buildings) {
   segment.origin.copy(from);
   segment.direction.multiplyScalar(1 / length);
   return firstSurface(segment, buildings, END_MARGIN, length - END_MARGIN);
+}
+
+const rangeSphere = new Sphere();
+const rangePoint = new Vector3();
+const AIR_WEB_LENGTH = 24;
+
+export function findWebTarget(ray, player, surfaces, occluders, range) {
+  rangeSphere.set(player, range);
+  if (!ray.intersectSphere(rangeSphere, rangePoint)) return null;
+  const hit = firstSurface(ray, surfaces, EPSILON, ray.origin.distanceTo(rangePoint) + EPSILON);
+  rangeSphere.radius = Math.min(AIR_WEB_LENGTH, range);
+  const point = hit?.point ?? ray.intersectSphere(rangeSphere, new Vector3()) ?? rangePoint.clone();
+  const front = firstOnSegment(player, point, occluders);
+  if (front) return { ...front, kind: 'front' };
+  return hit ? { ...hit, kind: 'surface' } : { point, kind: 'air' };
 }

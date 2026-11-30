@@ -44,15 +44,18 @@ export class WebMotion {
     });
     this.playRadius = playRadius;
     this.position = new Vector3();
+    this.previousPosition = new Vector3();
     this.velocity = new Vector3();
     this.delta = new Vector3();
     this.radial = new Vector3();
+    this.steering = new Vector3();
     this.target = new Vector3();
     this.reset();
   }
 
   reset() {
     this.position.copy(this.spawn).y += SKIN;
+    this.previousPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
     this.grounded = true;
     this.release();
@@ -60,9 +63,9 @@ export class WebMotion {
 
   attach(point) {
     const length = this.position.distanceTo(point);
-    if (this.anchor || length < MIN_WEB_LENGTH || length > WEB_RANGE) return false;
+    if (this.anchor || !Number.isFinite(length) || length > WEB_RANGE + SKIN) return false;
     this.anchor = point.clone();
-    this.length = length;
+    this.length = Math.max(MIN_WEB_LENGTH, length);
     this.taut = false;
     return true;
   }
@@ -81,12 +84,18 @@ export class WebMotion {
   }
 
   step(dt, move, reel) {
+    this.previousPosition.copy(this.position);
     if (this.grounded) {
       const response = 1 - Math.exp(-(move.lengthSq() ? 7 : 10) * dt);
       this.velocity.x += (move.x * 7 - this.velocity.x) * response;
       this.velocity.z += (move.z * 7 - this.velocity.z) * response;
     } else {
-      this.velocity.addScaledVector(move, (this.anchor ? 13 : 7.5) * dt);
+      this.steering.copy(move);
+      if (this.anchor && this.taut) {
+        this.radial.subVectors(this.position, this.anchor).normalize();
+        this.steering.addScaledVector(this.radial, -this.steering.dot(this.radial));
+      }
+      this.velocity.addScaledVector(this.steering, (this.anchor ? 14 : 7.5) * dt);
     }
     this.velocity.y -= GRAVITY * dt;
     this.velocity.clampLength(0, MAX_SPEED);
@@ -111,8 +120,13 @@ export class WebMotion {
     }
 
     this.sweep(this.delta.subVectors(this.target, this.position));
-    // A solid takes precedence if motion and the tether cannot both be satisfied.
-    if (this.anchor && this.position.distanceTo(this.anchor) > this.length + 0.025) this.release();
+    if (this.anchor) {
+      // Reeling can stall against a solid. Keep the endpoint fixed and yield only the
+      // length the collision requires, rather than snapping the player or dropping the web.
+      const distance = this.position.distanceTo(this.anchor);
+      this.length = Math.max(this.length, distance);
+      this.taut = distance >= this.length - SKIN;
+    }
   }
 
   sweep(remaining) {
