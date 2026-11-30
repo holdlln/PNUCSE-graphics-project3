@@ -6,8 +6,18 @@
   <title>도시 웹 스윙</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
+  <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "./main.js": "./main.js?v=2",
+        "./city.js": "./city.js?v=2",
+        "./motion.js": "./motion.js?v=2",
+        "./surfaces.js": "./surfaces.js?v=2"
+      }
+    }
   </script>
 </head>
 <body>
