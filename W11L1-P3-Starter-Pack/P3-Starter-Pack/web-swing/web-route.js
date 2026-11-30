@@ -3,7 +3,20 @@ import { firstOnSegment } from './surfaces.js';
 
 export const MAX_WEB_BENDS = 8;
 const EDGE_CLEARANCE = 0.1;
+const UNWRAP_DELAY = 0.04;
+const SLIDE_RESPONSE = 36;
 const AXES = ['x', 'y', 'z'];
+
+function projectOnEdge(bend, from, to, result) {
+  const { point, axis, cross, depth, min, max } = bend;
+  // Unfold both legs onto a plane through the edge to find their shortest path.
+  const near = Math.hypot(point[cross] - from[cross], point[depth] - from[depth]);
+  const far = Math.hypot(point[cross] - to[cross], point[depth] - to[depth]);
+  const t = near + far > 0 ? near / (near + far) : 0.5;
+  result.copy(point);
+  result[axis] = Math.max(min, Math.min(max, from[axis] + (to[axis] - from[axis]) * t));
+  return result;
+}
 
 function edgePoints(box, from, to) {
   const points = [];
@@ -15,18 +28,15 @@ function edgePoints(box, from, to) {
         const point = new Vector3();
         point[cross] = a;
         point[depth] = b;
-        // Unfold the two distances onto a plane through this edge to place the bend.
-        const near = Math.hypot(a - from[cross], b - from[depth]);
-        const far = Math.hypot(a - to[cross], b - to[depth]);
-        const t = near + far > 0 ? near / (near + far) : 0.5;
-        point[axis] = Math.max(box.min[axis], Math.min(box.max[axis], from[axis] + (to[axis] - from[axis]) * t));
-        points.push(point);
+        const bend = { point, axis, cross, depth, min: box.min[axis], max: box.max[axis] };
+        projectOnEdge(bend, from, to, point);
+        points.push(bend);
       }
     }
   }
   for (const x of [box.min.x, box.max.x]) {
     for (const y of [box.min.y, box.max.y]) {
-      for (const z of [box.min.z, box.max.z]) points.push(new Vector3(x, y, z));
+      for (const z of [box.min.z, box.max.z]) points.push({ point: new Vector3(x, y, z) });
     }
   }
   return points;
@@ -38,9 +48,9 @@ function shortestDetour(from, to, obstacle, buildings) {
   const region = box.clone().expandByPoint(from).expandByPoint(to);
   const nearby = buildings.filter(({ bounds }) => bounds.intersectsBox(region));
   const candidates = edgePoints(box, from, to)
-    .filter((point) => !nearby.some(({ bounds }) => bounds.containsPoint(point)));
+    .filter(({ point }) => !nearby.some(({ bounds }) => bounds.containsPoint(point)));
   // A visibility graph around this building. Edge weights are physical lengths.
-  const points = [from, to, ...candidates];
+  const points = [from, to, ...candidates.map(({ point }) => point)];
   const lengths = points.map(() => Infinity);
   const previous = points.map(() => -1);
   const visited = points.map(() => false);
@@ -63,7 +73,7 @@ function shortestDetour(from, to, obstacle, buildings) {
     }
   }
   const bends = [];
-  for (let i = previous[1]; i > 0; i = previous[i]) bends.push(points[i]);
+  for (let i = previous[1]; i > 0; i = previous[i]) bends.push(candidates[i - 2]);
   return bends;
 }
 
@@ -72,30 +82,51 @@ export class WebRoute {
     this.buildings = buildings;
     this.bends = []; // Ordered from the original anchor toward the character.
     this.fixedLength = 0;
+    this.clearTime = 0;
+    this.slidePoint = new Vector3();
   }
 
   clear() {
     this.bends.length = 0;
     this.fixedLength = 0;
+    this.clearTime = 0;
   }
 
-  update(anchor, position) {
-    while (this.bends.length > 0) {
-      const previous = this.bends.at(-2) ?? anchor;
-      if (firstOnSegment(position, previous, this.buildings)) break;
-      const bend = this.bends.pop();
-      this.fixedLength = Math.max(0, this.fixedLength - previous.distanceTo(bend));
+  update(anchor, position, dt) {
+    if (this.bends.length) {
+      const previous = this.bends.at(-2)?.point ?? anchor;
+      this.clearTime = firstOnSegment(position, previous, this.buildings) ? 0 : this.clearTime + dt;
+      if (this.clearTime >= UNWRAP_DELAY) {
+        do {
+          this.bends.pop();
+        } while (this.bends.length && !firstOnSegment(position, this.bends.at(-2)?.point ?? anchor, this.buildings));
+        this.clearTime = 0;
+      }
     }
 
-    let pivot = this.bends.at(-1) ?? anchor;
+    const pivot = this.bends.at(-1)?.point ?? anchor;
     const hit = firstOnSegment(position, pivot, this.buildings);
-    if (!hit || this.bends.length >= MAX_WEB_BENDS) return;
-    const detour = shortestDetour(position, pivot, hit.surface, this.buildings);
-    if (this.bends.length + detour.length > MAX_WEB_BENDS) return;
-    for (const bend of detour) {
-      this.fixedLength += pivot.distanceTo(bend);
-      this.bends.push(bend);
-      pivot = bend;
+    if (hit && this.bends.length < MAX_WEB_BENDS) {
+      const detour = shortestDetour(position, pivot, hit.surface, this.buildings);
+      if (detour.length && this.bends.length + detour.length <= MAX_WEB_BENDS) {
+        this.bends.push(...detour);
+        this.clearTime = 0;
+      }
+    }
+
+    const follow = 1 - Math.exp(-SLIDE_RESPONSE * dt);
+    let previous = anchor;
+    this.fixedLength = 0;
+    for (const [index, bend] of this.bends.entries()) {
+      if (bend.axis) {
+        const next = this.bends[index + 1]?.point ?? position;
+        const candidate = projectOnEdge(bend, previous, next, this.slidePoint).lerp(bend.point, 1 - follow);
+        if (candidate.distanceToSquared(bend.point) > 1e-8 &&
+            !firstOnSegment(previous, candidate, this.buildings) &&
+            !firstOnSegment(candidate, next, this.buildings)) bend.point.copy(candidate);
+      }
+      this.fixedLength += previous.distanceTo(bend.point);
+      previous = bend.point;
     }
   }
 }

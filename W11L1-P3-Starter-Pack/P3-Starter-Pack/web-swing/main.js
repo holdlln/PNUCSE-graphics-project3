@@ -164,7 +164,9 @@ function drawWeb(dt, reeling) {
   else hand.copy(motion.position);
   const { bends } = motion.webRoute;
   const pivot = motion.webPivot;
-  const slack = bends.length ? 0 : Math.min(2, Math.max(0, motion.length - motion.webDistance(renderPosition)) * 0.25);
+  const canSag = !bends.length || bends.at(-1).axis === 'y';
+  const slack = canSag ? Math.min(2, hand.distanceTo(pivot) * 0.24,
+    Math.max(0, motion.length - motion.webDistance(renderPosition)) * 0.25) : 0;
   const fired = 1 - (1 - Math.min(webAge / 0.09, 1)) ** 2;
   const drawnCount = segmentCount + (webAge >= 0.09 ? bends.length : 0);
   lastRopePoint.copy(hand);
@@ -179,7 +181,7 @@ function drawWeb(dt, reeling) {
       nextRopePoint.lerpVectors(hand, pivot, t).y -= slack * 4 * t * (1 - t);
     } else {
       const index = bends.length - 2 - (i - segmentCount);
-      nextRopePoint.copy(bends[index] ?? motion.anchor);
+      nextRopePoint.copy(bends[index]?.point ?? motion.anchor);
     }
     ropeDelta.subVectors(nextRopePoint, lastRopePoint);
     piece.position.copy(lastRopePoint).addScaledVector(ropeDelta, 0.5);

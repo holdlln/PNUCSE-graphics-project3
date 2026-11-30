@@ -106,7 +106,7 @@ export class WebMotion {
   }
 
   get webPivot() {
-    return this.webRoute.bends.at(-1) ?? this.anchor;
+    return this.webRoute.bends.at(-1)?.point ?? this.anchor;
   }
 
   webDistance(position) {
@@ -155,7 +155,7 @@ export class WebMotion {
     this.sweep(this.delta.subVectors(this.target, this.position));
     if (this.anchor) {
       // Resolve building contact first, then route around any newly crossed edges.
-      this.webRoute.update(this.anchor, this.position);
+      this.webRoute.update(this.anchor, this.position, dt);
       const distance = this.webDistance(this.position);
       this.length = Math.max(this.length, distance);
       this.taut = distance >= this.length - SKIN;
