@@ -5,30 +5,30 @@ import { CITY_SIZE, createDistrict } from './district.js';
 import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
 
-async function placeStreets(scene, place, streets) {
-  const batches = new Map();
-  const tiles = await Promise.all(streets.map(place));
-  const surfaces = tiles.map(({ obj }) => {
-    const surface = meshSurface(obj, obj.name);
-    // Batch repeated road meshes by area so off-screen streets can still be culled.
-    const area = `${Math.floor(obj.position.x / 48)},${Math.floor(obj.position.z / 48)}`;
-    obj.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      const key = `${area}:${mesh.geometry.uuid}:${mesh.material.uuid}`;
-      if (!batches.has(key)) batches.set(key, { geometry: mesh.geometry, material: mesh.material, matrices: [] });
-      batches.get(key).matrices.push(mesh.matrixWorld);
-    });
-    scene.remove(obj);
-    return surface;
+const BATCH_SIZE = 96;
+
+function queueInstances(batches, obj, castShadow = false) {
+  // Keep distant groups eligible for frustum culling while sharing draw calls within each area.
+  const area = `${Math.floor(obj.position.x / BATCH_SIZE)},${Math.floor(obj.position.z / BATCH_SIZE)}`;
+  obj.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const { geometry, material } = mesh;
+    const key = `${area}:${geometry.uuid}:${material.uuid}:${castShadow}`;
+    if (!batches.has(key)) batches.set(key, { geometry, material, castShadow, matrices: [] });
+    batches.get(key).matrices.push(mesh.matrixWorld);
   });
-  for (const { geometry, material, matrices } of batches.values()) {
+  obj.removeFromParent();
+}
+
+function addInstances(scene, batches) {
+  for (const { geometry, material, castShadow, matrices } of batches.values()) {
     const batch = new THREE.InstancedMesh(geometry, material, matrices.length);
+    batch.castShadow = castShadow;
     batch.receiveShadow = true;
     matrices.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
     batch.instanceMatrix.needsUpdate = true;
     scene.add(batch);
   }
-  return surfaces;
 }
 
 export async function loadCity(scene, renderer) {
@@ -70,13 +70,16 @@ export async function loadCity(scene, renderer) {
   const pavement = new THREE.MeshStandardMaterial({
     color: '#989fa4', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
+  const batches = new Map();
+  const pavementGeometry = new THREE.PlaneGeometry(1, 1);
   const blockSurfaces = blocks.map(({ x, z, width, depth }) => {
-    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), pavement);
+    const plaza = new THREE.Mesh(pavementGeometry, pavement);
     plaza.rotation.x = -Math.PI / 2;
     plaza.position.set(x, -0.012, z);
-    plaza.receiveShadow = true;
-    scene.add(plaza);
-    return meshSurface(plaza, 'pavement');
+    plaza.scale.set(width, depth, 1);
+    const surface = meshSurface(plaza, 'pavement');
+    queueInstances(batches, plaza);
+    return surface;
   });
 
   const place = modelPlacer(scene, data.kitScale);
@@ -87,13 +90,21 @@ export async function loadCity(scene, renderer) {
       obj.scale.y *= desc.height / (bounds.max.y - bounds.min.y);
     }
     const surface = meshSurface(obj, obj.name);
+    if (desc.height) queueInstances(batches, obj, true);
     return { desc, surface };
+  }));
+  const loadedStreets = Promise.all(streets.map(async (desc) => {
+    const { obj } = await place(desc);
+    const surface = meshSurface(obj, obj.name);
+    queueInstances(batches, obj);
+    return surface;
   }));
   const [loaded, streetSurfaces, character] = await Promise.all([
     loadedProps,
-    placeStreets(scene, place, streets),
+    loadedStreets,
     place({ ...data.player, pos: [0, 0, 0], rotY: 0 }),
   ]);
+  addInstances(scene, batches);
   const roof = loaded.find(({ desc }) => desc === spawnTower).surface.bounds;
   const spawn = roof.getCenter(new THREE.Vector3());
   spawn.y = roof.max.y + TORSO_HEIGHT;

@@ -1,14 +1,18 @@
-export const CITY_SIZE = 384;
-
 const COMMERCIAL = 'city-kit-commercial/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
-const CORE_STREET_X = [-120, -72, -24, 24, 72, 120];
-const CORE_STREET_Z = [-112, -64, -16, 16, 64, 112];
-const OUTER_BLOCK_SPAN = 56;
-const addOuterStreets = (streets) => [streets[0] - OUTER_BLOCK_SPAN, ...streets, streets.at(-1) + OUTER_BLOCK_SPAN];
-const STREET_X = addOuterStreets(CORE_STREET_X);
-const STREET_Z = addOuterStreets(CORE_STREET_Z);
+const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
+const streetRings = [{
+  x: [-120, -72, -24, 24, 72, 120],
+  z: [-112, -64, -16, 16, 64, 112],
+}];
+const extendStreets = (streets, span) => [streets[0] - span, ...streets, streets.at(-1) + span];
+for (const span of OUTER_BLOCK_SPANS) {
+  const { x, z } = streetRings.at(-1);
+  streetRings.push({ x: extendStreets(x, span), z: extendStreets(z, span) });
+}
+const { x: STREET_X, z: STREET_Z } = streetRings.at(-1);
+export const CITY_SIZE = 2 * (Math.max(STREET_X.at(-1), STREET_Z.at(-1)) + 2 * TILE);
 const towerProfiles = [
   { variant: 'a', height: 47, scale: 0.85 },
   { variant: 'b', height: 64, scale: 0.92 },
@@ -100,7 +104,8 @@ export function createDistrict(starterProps) {
   props.push(spawnTower, tower({ variant: 'c', height: 68, scale: 0.9 }, [51, 0, -8]));
 
   const blocks = [];
-  placeBlockRing(props, blocks, CORE_STREET_X, CORE_STREET_Z);
-  placeBlockRing(props, blocks, STREET_X, STREET_Z, true);
+  for (const [ring, streets] of streetRings.entries()) {
+    placeBlockRing(props, blocks, streets.x, streets.z, ring > 0);
+  }
   return { props, streets: createStreets(starterProps), blocks, spawnTower };
 }
