@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { WebRoute } from './web-route.js';
 
 export const STEP = 1 / 120;
 export const TORSO_HEIGHT = 0.92;
@@ -7,6 +8,7 @@ const GRAVITY = 21;
 const MAX_SPEED = 36;
 const MAX_REEL_SPEED = 22;
 const REEL_ACCELERATION = 80;
+const MIN_FREE_WEB_LENGTH = 0.32;
 const WALL_CONTACT_WINDOW = 0.14;
 const WALL_KICK_OUT = 11.5;
 const WALL_KICK_UP = 10;
@@ -40,6 +42,7 @@ function sweepBox(start, delta, box) {
 export class WebMotion {
   constructor(spawn, buildings, playRadius) {
     this.spawn = spawn.clone();
+    this.webRoute = new WebRoute(buildings);
     this.colliders = buildings.map(({ bounds }) => {
       const box = bounds.clone().expandByVector(new Vector3(0.33, 0, 0.33));
       box.min.y -= 0.65;
@@ -78,6 +81,7 @@ export class WebMotion {
 
   release() {
     this.anchor = null;
+    this.webRoute.clear();
     this.length = 0;
     this.reelSpeed = 0;
     this.taut = false;
@@ -101,6 +105,14 @@ export class WebMotion {
     return !this.grounded && this.wallContactTime > 0;
   }
 
+  get webPivot() {
+    return this.webRoute.bends.at(-1) ?? this.anchor;
+  }
+
+  webDistance(position) {
+    return this.webRoute.fixedLength + position.distanceTo(this.webPivot);
+  }
+
   step(dt, move, reel) {
     this.previousPosition.copy(this.position);
     this.wallContactTime -= dt;
@@ -111,7 +123,7 @@ export class WebMotion {
     } else {
       this.steering.copy(move);
       if (this.anchor && this.taut) {
-        this.radial.subVectors(this.position, this.anchor).normalize();
+        this.radial.subVectors(this.position, this.webPivot).normalize();
         this.steering.addScaledVector(this.radial, -this.steering.dot(this.radial));
       }
       this.velocity.addScaledVector(this.steering, (this.anchor ? 14 : 7.5) * dt);
@@ -124,14 +136,16 @@ export class WebMotion {
       // Ramp the shortening rate so that reeling feeds inward speed smoothly.
       this.reelSpeed = reel ? Math.min(this.reelSpeed + REEL_ACCELERATION * dt, MAX_REEL_SPEED) : 0;
       const previousLength = this.length;
-      this.length = Math.max(MIN_WEB_LENGTH, this.length - this.reelSpeed * dt);
+      const fixed = this.webRoute.fixedLength;
+      this.length = Math.max(MIN_WEB_LENGTH, fixed + MIN_FREE_WEB_LENGTH, this.length - this.reelSpeed * dt);
       const shortened = previousLength - this.length;
-      this.radial.subVectors(this.target, this.anchor);
+      const freeLength = this.length - fixed;
+      this.radial.subVectors(this.target, this.webPivot);
       const distance = this.radial.length();
-      this.taut = distance >= this.length;
+      this.taut = distance >= freeLength;
       if (this.taut) {
         this.radial.divideScalar(distance);
-        this.target.copy(this.anchor).addScaledVector(this.radial, this.length);
+        this.target.copy(this.webPivot).addScaledVector(this.radial, freeLength);
         // With an unchanged length, the tangent and inward velocity are preserved.
         const excess = Math.max(0, this.velocity.dot(this.radial) + shortened / dt);
         this.velocity.addScaledVector(this.radial, -excess);
@@ -140,9 +154,9 @@ export class WebMotion {
 
     this.sweep(this.delta.subVectors(this.target, this.position));
     if (this.anchor) {
-      // Reeling can stall against a solid. Keep the endpoint fixed and yield only the
-      // length the collision requires, rather than snapping the player or dropping the web.
-      const distance = this.position.distanceTo(this.anchor);
+      // Resolve building contact first, then route around any newly crossed edges.
+      this.webRoute.update(this.anchor, this.position);
+      const distance = this.webDistance(this.position);
       this.length = Math.max(this.length, distance);
       this.taut = distance >= this.length - SKIN;
     }

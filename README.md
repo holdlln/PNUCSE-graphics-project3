@@ -31,13 +31,14 @@ python -m http.server 8000 --bind 127.0.0.1
 
 캐릭터 높이에서 중앙 조준 방향으로 표면을 찾습니다. 민트색 원은 연결 가능, 빨간 원은 장애물에 가려 연결 불가, 점선 원은 표면이 없음을 뜻합니다. 스윙 중에는 원이 다음 부착 후보를 표시합니다. 원하는 표면을 조준한 뒤 E를 놓고 다시 누르면 이어 탈 수 있습니다. 브라우저 밖에서 E를 놓았다면 게임으로 돌아와 한 번 눌렀다 놓으면 연결을 풀 수 있습니다.
 
-상단에 **도시 웹 스윙**이 보이는 화면을 클릭하고 **E를 누른 채** 조작하세요. 짧게 눌렀다 놓으면 부착점이 잠깐 빛나고 해제 안내가 뜹니다. 연결된 줄 중 건물에 가린 부분은 옅은 점선으로 표시됩니다.
+상단에 **도시 웹 스윙**이 보이는 화면을 클릭하고 **E를 누른 채** 조작하세요. 줄이 연결된 채 빌딩 모서리를 돌면 그 모서리를 타고 꺾입니다. 캐릭터와 이전 지점 사이가 열리면 줄이 다시 펴지고, 처음 부착점은 유지됩니다. 카메라에서 가려진 구간은 옅은 점선으로 표시됩니다.
 
 ## 주요 코드
 
 | 파일 | 역할 |
 | --- | --- |
 | [motion.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/motion.js) | 120Hz 이동, 중력, 최대 줄 길이, 감기, 벽과 옥상 충돌 |
+| [web-route.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/web-route.js) | 건물 모서리 굽힘점, 가시성 그래프, 줄 펴기 |
 | [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 도시 메시 표면 조준과 선분 가림 판정 |
 | [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 랜드마크 위치 |
 | [landmark.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/landmark.js) | 크라운 타워의 입면과 첨탑, 전망대 시작 위치 |

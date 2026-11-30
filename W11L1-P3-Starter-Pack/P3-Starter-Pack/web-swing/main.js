@@ -4,6 +4,7 @@ import { Sound } from '../web/sound.js';
 import { loadCity } from './city.js';
 import { STEP, TORSO_HEIGHT, WebMotion } from './motion.js';
 import { findWebTarget, firstOnSegment } from './surfaces.js';
+import { MAX_WEB_BENDS } from './web-route.js';
 
 const viewport = document.getElementById('viewport');
 const status = document.getElementById('status');
@@ -117,14 +118,15 @@ const sound = new Sound(scene);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
 
 const segmentCount = 10;
+const ropeCapacity = segmentCount + MAX_WEB_BENDS;
 const rope = new THREE.Group();
 const segmentGeometry = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
 const segmentMaterial = new THREE.MeshBasicMaterial({ color: '#e8fff7' });
-for (let i = 0; i < segmentCount; i++) rope.add(new THREE.Mesh(segmentGeometry, segmentMaterial));
+for (let i = 0; i < ropeCapacity; i++) rope.add(new THREE.Mesh(segmentGeometry, segmentMaterial));
 // Draw only the portions behind the depth buffer as a faint, dashed guide.
 const guideGeometry = new THREE.BufferGeometry();
-const guidePoints = new THREE.BufferAttribute(new Float32Array((segmentCount + 1) * 3), 3);
-const guideDistances = new THREE.BufferAttribute(new Float32Array(segmentCount + 1), 1);
+const guidePoints = new THREE.BufferAttribute(new Float32Array((ropeCapacity + 1) * 3), 3);
+const guideDistances = new THREE.BufferAttribute(new Float32Array(ropeCapacity + 1), 1);
 guideGeometry.setAttribute('position', guidePoints);
 guideGeometry.setAttribute('lineDistance', guideDistances);
 const guide = new THREE.Line(guideGeometry, new THREE.LineDashedMaterial({
@@ -160,16 +162,26 @@ function drawWeb(dt, reeling) {
   hand.copy(wristOffset);
   if (rightArm) rightArm.localToWorld(hand);
   else hand.copy(motion.position);
-  const slack = Math.min(2, Math.max(0, motion.length - renderPosition.distanceTo(motion.anchor)) * 0.25);
+  const { bends } = motion.webRoute;
+  const pivot = motion.webPivot;
+  const slack = bends.length ? 0 : Math.min(2, Math.max(0, motion.length - motion.webDistance(renderPosition)) * 0.25);
   const fired = 1 - (1 - Math.min(webAge / 0.09, 1)) ** 2;
+  const drawnCount = segmentCount + (webAge >= 0.09 ? bends.length : 0);
   lastRopePoint.copy(hand);
   guidePoints.setXYZ(0, hand.x, hand.y, hand.z);
   let guideDistance = 0;
-  for (let i = 0; i < segmentCount; i++) {
-    const t = (i + 1) * fired / segmentCount;
-    nextRopePoint.lerpVectors(hand, motion.anchor, t).y -= slack * 4 * t * (1 - t);
-    ropeDelta.subVectors(nextRopePoint, lastRopePoint);
+  for (let i = 0; i < ropeCapacity; i++) {
     const piece = rope.children[i];
+    piece.visible = i < drawnCount;
+    if (!piece.visible) continue;
+    if (i < segmentCount) {
+      const t = (i + 1) * fired / segmentCount;
+      nextRopePoint.lerpVectors(hand, pivot, t).y -= slack * 4 * t * (1 - t);
+    } else {
+      const index = bends.length - 2 - (i - segmentCount);
+      nextRopePoint.copy(bends[index] ?? motion.anchor);
+    }
+    ropeDelta.subVectors(nextRopePoint, lastRopePoint);
     piece.position.copy(lastRopePoint).addScaledVector(ropeDelta, 0.5);
     piece.scale.y = ropeDelta.length();
     piece.quaternion.setFromUnitVectors(up, ropeDelta.normalize());
@@ -178,6 +190,7 @@ function drawWeb(dt, reeling) {
     guideDistances.setX(i + 1, guideDistance);
     lastRopePoint.copy(nextRopePoint);
   }
+  guideGeometry.setDrawRange(0, drawnCount + 1);
   guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
@@ -312,7 +325,7 @@ function updateAvatar(dt) {
   heading.copy(motion.velocity).setY(0);
   const speed = heading.length();
   if (motion.anchor) {
-    tetherDirection.subVectors(motion.anchor, renderPosition).normalize();
+    tetherDirection.subVectors(motion.webPivot, renderPosition).normalize();
     heading.addScaledVector(tetherDirection, Math.max(0, 2 - speed)).setY(0);
   }
   if (heading.lengthSq() > 0.2) avatar.rotation.y = turnToward(avatar.rotation.y, headingOf(heading), 8, dt);
@@ -330,7 +343,7 @@ function updateAvatar(dt) {
   animation.play(clip);
   animation.update(dt);
   if (rightArm && motion.anchor) {
-    armDirection.copy(motion.anchor);
+    armDirection.copy(motion.webPivot);
     rightArm.parent.worldToLocal(armDirection).sub(rightArm.position).normalize();
     armAim.setFromUnitVectors(armDown, armDirection);
     rightArm.quaternion.slerp(armAim, 0.9);
@@ -351,7 +364,10 @@ function showHUD(reeling) {
   }
   if (wallKickTime > 0) message = '벽 킥';
   else if (motion.canWallKick) message = '벽 접촉 · Space 벽 킥';
-  if (motion.anchor) message += ` · ${motion.length.toFixed(1)} m`;
+  if (motion.anchor) {
+    message += ` · ${motion.length.toFixed(1)} m`;
+    if (motion.webRoute.bends.length) message += ' · 모서리에 걸림';
+  }
   viewport.dataset.state = active;
   if (status.textContent !== message) status.textContent = message;
   let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
