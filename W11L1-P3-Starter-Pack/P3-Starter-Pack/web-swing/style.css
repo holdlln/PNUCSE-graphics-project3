@@ -22,7 +22,7 @@ header, aside, #speedometer {
   pointer-events: none;
 }
 header { top: 18px; left: 18px; max-width: min(360px, calc(100vw - 36px)); }
-h1 { margin: 0 0 6px; font-size: 25px; font-weight: 740; letter-spacing: -0.055em; }
+h1 { margin: 0 0 6px; font-size: 21px; font-weight: 740; letter-spacing: -0.055em; word-break: keep-all; }
 p { margin: 3px 0; line-height: 1.45; }
 #status { color: var(--cyan); font-weight: 700; }
 #aim { color: var(--muted); font-size: 13px; }

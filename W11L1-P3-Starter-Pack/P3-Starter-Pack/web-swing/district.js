@@ -3,9 +3,9 @@ const ROADS = 'city-kit-roads/';
 const TILE = 8;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
-const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
+const OUTER_BLOCK_SPANS = [56, 48];
 const AVENUE_BLOCK_SPAN = 48;
-const AVENUE_EXTENSION_ROWS = 8;
+const AVENUE_EXTENSION_ROWS = 5;
 const streetRings = [{
   x: [-120, -72, -24, 24, 72, 120],
   z: [-112, -64, -16, 16, 64, 112],
