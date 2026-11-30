@@ -86,7 +86,7 @@ addEventListener('blur', () => {
 
 const scene = new THREE.Scene();
 const BASE_FOV = 62;
-const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.12, 250);
+const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.12);
 function resize() {
   camera.aspect = viewport.clientWidth / viewport.clientHeight;
   camera.updateProjectionMatrix();
@@ -95,7 +95,9 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 
-const { character, spawn, buildings, surfaces, playRadius } = await loadCity(scene, renderer);
+const { character, spawn, buildings, surfaces, playRadius, viewDistance } = await loadCity(scene, renderer);
+camera.far = viewDistance;
+camera.updateProjectionMatrix();
 const motion = new WebMotion(spawn, buildings, playRadius);
 const renderPosition = new THREE.Vector3();
 const avatar = new THREE.Group();
@@ -182,7 +184,7 @@ function drawWeb(dt, reeling) {
   guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
-const defaults = { yaw: 0.38, pitch: 0.22, distance: 9.5 };
+const defaults = { yaw: 0.52, pitch: 0.25, distance: 11.5 };
 const orbit = { ...defaults };
 const focus = new THREE.Vector3();
 const subject = new THREE.Vector3();
@@ -279,7 +281,7 @@ function releaseWeb() {
 }
 
 canvas.addEventListener('wheel', (event) => {
-  orbit.distance = THREE.MathUtils.clamp(orbit.distance * 0.9 ** (-Math.sign(event.deltaY)), 4, 20);
+  orbit.distance = THREE.MathUtils.clamp(orbit.distance * 0.9 ** (-Math.sign(event.deltaY)), 4, 28);
 });
 function handleAction(key) {
   if (key === 'Space') motion.jump();

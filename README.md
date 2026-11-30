@@ -2,6 +2,8 @@
 
 스타터팩 도시에서 커서 방향으로 거미줄을 걸고 돌아다니는 컴퓨터그래픽스 P3 자유 이동 프로토타입입니다.
 
+320×320m 도시에서 높이 35~89m의 빌딩 82동을 오갈 수 있습니다. 원래 도로에서 이어지는 외곽 16개 블록은 넓은 교차로와 건물 사이 통로를 갖추고 있습니다.
+
 ## 실행
 
 선택 트랙은 **three.js (WebGL)** 입니다. Python 3, WebGL 2를 지원하는 데스크톱 브라우저, three.js CDN에 연결할 인터넷이 필요합니다.
@@ -36,7 +38,8 @@ python -m http.server 8000 --bind 127.0.0.1
 | --- | --- |
 | [motion.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/motion.js) | 120Hz 이동, 중력, 최대 줄 길이, 감기, 벽과 옥상 충돌 |
 | [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 도시 메시 표면 조준과 선분 가림 판정 |
-| [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 스타터팩 도시 로드, 상업지구 건물 조정, 시작 옥상 |
+| [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 시작 위치 |
+| [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도로 인스턴싱, 렌더링·충돌용 표면 생성 |
 | [main.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/main.js) | 포인터·키보드, 카메라, 줄과 캐릭터 표현, HUD |
 
 [기획과 참고 자료](docs/web-swing-design.md) · [검증 기록과 출처](docs/web-swing-verification.md)
