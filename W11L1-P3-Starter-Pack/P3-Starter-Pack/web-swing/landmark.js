@@ -115,6 +115,6 @@ export function createLandmark(position) {
     instances.receiveShadow = true;
     model.add(instances);
   }
-  const spawnFeet = new THREE.Vector3(6.9, OBSERVATION_HEIGHT, 6.8).add(model.position);
+  const spawnFeet = new THREE.Vector3(8.5, OBSERVATION_HEIGHT, 6.8).add(model.position);
   return { model, solids, spawnFeet };
 }

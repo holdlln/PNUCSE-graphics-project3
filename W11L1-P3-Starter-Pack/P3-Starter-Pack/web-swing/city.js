@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { modelPlacer } from '../web/models.js';
-import { CITY_SIZE, createDistrict } from './district.js';
+import { CITY_BOUNDS, createDistrict } from './district.js';
 import { createLandmark } from './landmark.js';
 import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
@@ -36,9 +36,13 @@ export async function loadCity(scene, renderer) {
   const response = await fetch('../scene.json');
   if (!response.ok) throw new Error('스타터팩의 scene.json을 불러올 수 없습니다.');
   const data = await response.json();
+  const { min, max } = CITY_BOUNDS;
+  const width = max.x - min.x, depth = max.z - min.z;
+  const centerX = (min.x + max.x) / 2, centerZ = (min.z + max.z) / 2;
+  const citySpan = Math.max(width, depth);
   const sky = new THREE.Color('#afc9df');
   scene.background = sky;
-  scene.fog = new THREE.FogExp2(sky, 1 / (CITY_SIZE * 0.86));
+  scene.fog = new THREE.FogExp2(sky, 1 / (citySpan * 0.86));
 
   const hdr = await new RGBELoader().loadAsync('../assets/hdri/venice_sunset_1k.hdr');
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -48,40 +52,47 @@ export async function loadCity(scene, renderer) {
   pmrem.dispose();
 
   const sun = new THREE.DirectionalLight(new THREE.Color('#fff0d8'), 2.5);
-  sun.position.set(-CITY_SIZE * 0.5, CITY_SIZE * 0.8, CITY_SIZE * 0.45);
+  sun.target.position.set(centerX, 0, centerZ);
+  sun.position.copy(sun.target.position).add(new THREE.Vector3(-citySpan * 0.5, citySpan * 0.8, citySpan * 0.45));
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.025;
-  const shadowExtent = CITY_SIZE * 0.75;
+  const shadowExtent = citySpan * 0.75;
   Object.assign(sun.shadow.camera, {
     left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent,
-    near: 1, far: sun.position.length() + CITY_SIZE,
+    near: 1, far: sun.position.distanceTo(sun.target.position) + citySpan,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun);
+  scene.add(sun, sun.target);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE, CITY_SIZE),
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
     new THREE.MeshStandardMaterial({ color: data.ground.color, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.02;
+  ground.position.set(centerX, -0.02, centerZ);
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const { props, streets, blocks, landmarkPosition } = createDistrict(data.props);
+  const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
   const pavement = new THREE.MeshStandardMaterial({
     color: '#989fa4', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const batches = new Map();
   const pavementGeometry = new THREE.PlaneGeometry(1, 1);
-  const blockSurfaces = blocks.map(({ x, z, width, depth }) => {
-    const plaza = new THREE.Mesh(pavementGeometry, pavement);
+  const avenuePavement = pavement.clone();
+  avenuePavement.color.set('#c4ac86');
+  avenuePavement.polygonOffsetFactor = -2;
+  avenuePavement.polygonOffsetUnits = -2;
+  function placePavement({ x, z, width, depth }, material, height, label) {
+    const plaza = new THREE.Mesh(pavementGeometry, material);
     plaza.rotation.x = -Math.PI / 2;
-    plaza.position.set(x, -0.012, z);
+    plaza.position.set(x, height, z);
     plaza.scale.set(width, depth, 1);
-    const surface = meshSurface(plaza, 'pavement');
+    const surface = meshSurface(plaza, label);
     queueInstances(batches, plaza);
     return surface;
-  });
+  }
+  const blockSurfaces = blocks.map((block) => placePavement(block, pavement, -0.012, 'pavement'));
+  const avenueSurfaces = avenueSidewalks.map((walk) => placePavement(walk, avenuePavement, -0.004, 'avenue-sidewalk'));
 
   const place = modelPlacer(scene, data.kitScale);
   const loadedProps = Promise.all(props.map(async (desc) => {
@@ -112,8 +123,9 @@ export async function loadCity(scene, renderer) {
   const landmarkSurfaces = solids.map((mesh) => meshSurface(mesh, model.name));
   const spawn = spawnFeet.clone().add(new THREE.Vector3(0, TORSO_HEIGHT, 0));
   const buildings = [...loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface), ...landmarkSurfaces];
-  const surfaces = [...loaded.map(({ surface }) => surface), ...landmarkSurfaces, ...streetSurfaces, ...blockSurfaces,
+  const surfaces = [...loaded.map(({ surface }) => surface), ...landmarkSurfaces, ...streetSurfaces, ...blockSurfaces, ...avenueSurfaces,
     meshSurface(ground, 'ground')];
-  return { character, spawn, buildings, surfaces, playRadius: CITY_SIZE / 2 - 0.5,
-    viewDistance: Math.hypot(CITY_SIZE, CITY_SIZE) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
+  const playBounds = { min: { x: min.x + 0.5, z: min.z + 0.5 }, max: { x: max.x - 0.5, z: max.z - 0.5 } };
+  return { character, spawn, buildings, surfaces, playBounds,
+    viewDistance: Math.hypot(width, depth) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
 }

@@ -40,7 +40,7 @@ function sweepBox(start, delta, box) {
 }
 
 export class WebMotion {
-  constructor(spawn, buildings, playRadius) {
+  constructor(spawn, buildings, playBounds) {
     this.spawn = spawn.clone();
     this.webRoute = new WebRoute(buildings);
     this.colliders = buildings.map(({ bounds }) => {
@@ -49,7 +49,7 @@ export class WebMotion {
       box.max.y += TORSO_HEIGHT;
       return box;
     });
-    this.playRadius = playRadius;
+    this.playBounds = playBounds;
     this.position = new Vector3();
     this.previousPosition = new Vector3();
     this.velocity = new Vector3();
@@ -173,7 +173,8 @@ export class WebMotion {
       for (const axis of ['x', 'z']) {
         if (!remaining[axis]) continue;
         const side = Math.sign(remaining[axis]);
-        const time = (side * this.playRadius - this.position[axis]) / remaining[axis];
+        const limit = this.playBounds[side > 0 ? 'max' : 'min'][axis];
+        const time = (limit - this.position[axis]) / remaining[axis];
         if (time >= 0 && time <= 1 && (!contact || time < contact.time)) {
           contact = { time, axis, sign: -side };
         }

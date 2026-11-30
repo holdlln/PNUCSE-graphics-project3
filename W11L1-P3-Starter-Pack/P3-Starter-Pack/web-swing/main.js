@@ -93,10 +93,10 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 
-const { character, spawn, buildings, surfaces, playRadius, viewDistance } = await loadCity(scene, renderer);
+const { character, spawn, buildings, surfaces, playBounds, viewDistance } = await loadCity(scene, renderer);
 camera.far = viewDistance;
 camera.updateProjectionMatrix();
-const motion = new WebMotion(spawn, buildings, playRadius);
+const motion = new WebMotion(spawn, buildings, playBounds);
 const renderPosition = new THREE.Vector3();
 const avatar = new THREE.Group();
 avatar.rotation.order = 'YXZ';
@@ -196,7 +196,7 @@ function drawWeb(dt, reeling) {
   guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
-const defaults = { yaw: 3.015, pitch: 0.415, distance: 11.5 };
+const defaults = { yaw: -2.942, pitch: 0.51, distance: 11.5 };
 const orbit = { ...defaults };
 const AIM_HEIGHT_ABOVE_TORSO = 0.72;
 const CAMERA_MIN_HEIGHT = 0.30;
