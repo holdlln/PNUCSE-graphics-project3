@@ -19,7 +19,71 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 const canvas = renderer.domElement;
+canvas.tabIndex = 0;
+canvas.setAttribute('aria-label', '웹 스윙 조작 화면');
 viewport.append(canvas);
+const keys = new Set();
+const pointer = new THREE.Vector2(-1, -1);
+let pointerVisible = true;
+let turning = false;
+let ready = false;
+
+function isWebKey(event) {
+  if (event.code === 'KeyE') return true;
+  return (!event.code || event.code === 'Unidentified') && ['e', 'E', 'ㄷ'].includes(event.key);
+}
+
+canvas.addEventListener('mousedown', (event) => {
+  canvas.focus({ preventScroll: true });
+  setPointer(event);
+  if (event.button === 2) {
+    event.preventDefault();
+    turning = true;
+  }
+});
+addEventListener('mousemove', (event) => {
+  setPointer(event);
+  if (!ready || !turning) return;
+  orbit.yaw -= event.movementX * 0.004;
+  orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + event.movementY * 0.004, -0.55, 1.3);
+});
+canvas.addEventListener('mouseleave', () => { pointerVisible = false; });
+addEventListener('mouseup', (event) => {
+  if (event.button === 2) turning = false;
+});
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+addEventListener('keydown', (event) => {
+  if (isWebKey(event)) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (keys.has('KeyE')) return;
+    keys.add('KeyE');
+    if (ready) {
+      sound.resume();
+      fireWeb();
+    } else {
+      aimLabel.textContent = '도시가 열릴 때까지 E를 유지하세요.';
+    }
+    return;
+  }
+  if (!ready) return;
+  sound.resume();
+  keys.add(event.code);
+  if (event.code === 'Space') event.preventDefault();
+  if (!event.repeat) handleAction(event.code);
+});
+addEventListener('keyup', (event) => {
+  if (isWebKey(event)) {
+    keys.delete('KeyE');
+    if (ready) releaseWeb();
+  } else keys.delete(event.code);
+});
+addEventListener('blur', () => {
+  keys.clear();
+  turning = false;
+  pointerVisible = false;
+});
+
 const scene = new THREE.Scene();
 const BASE_FOV = 62;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.12, 250);
@@ -52,13 +116,24 @@ const heading = new THREE.Vector3();
 
 const sound = new Sound(scene);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
-addEventListener('keydown', () => sound.resume());
 
 const segmentCount = 10;
 const rope = new THREE.Group();
 const segmentGeometry = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
 const segmentMaterial = new THREE.MeshBasicMaterial({ color: '#e8fff7' });
 for (let i = 0; i < segmentCount; i++) rope.add(new THREE.Mesh(segmentGeometry, segmentMaterial));
+// Draw only the portions behind the depth buffer as a faint, dashed guide.
+const guideGeometry = new THREE.BufferGeometry();
+const guidePoints = new THREE.BufferAttribute(new Float32Array((segmentCount + 1) * 3), 3);
+const guideDistances = new THREE.BufferAttribute(new Float32Array(segmentCount + 1), 1);
+guideGeometry.setAttribute('position', guidePoints);
+guideGeometry.setAttribute('lineDistance', guideDistances);
+const guide = new THREE.Line(guideGeometry, new THREE.LineDashedMaterial({
+  color: '#a9ffe1', transparent: true, opacity: 0.45, depthWrite: false,
+  depthFunc: THREE.GreaterDepth, dashSize: 0.35, gapSize: 0.25,
+}));
+guide.frustumCulled = false;
+rope.add(guide);
 scene.add(rope);
 const endpoint = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8),
   new THREE.MeshBasicMaterial({ color: '#dcfff5' }));
@@ -67,13 +142,21 @@ const up = new THREE.Vector3(0, 1, 0);
 const lastRopePoint = new THREE.Vector3();
 const nextRopePoint = new THREE.Vector3();
 const ropeDelta = new THREE.Vector3();
+const RELEASE_FLASH = 0.28;
+let flashTime = 0;
 let webAge = 0;
 function drawWeb(dt, reeling) {
-  rope.visible = endpoint.visible = motion.anchor !== null;
-  if (!motion.anchor) return;
+  rope.visible = motion.anchor !== null;
+  if (!motion.anchor) {
+    flashTime -= dt;
+    endpoint.visible = flashTime > 0;
+    if (endpoint.visible) endpoint.scale.setScalar(1 + 1.2 * (flashTime / RELEASE_FLASH));
+    return;
+  }
   webAge += dt;
   endpoint.position.copy(motion.anchor);
   endpoint.visible = webAge >= 0.09;
+  endpoint.scale.setScalar(1);
   segmentMaterial.color.set(reeling ? '#a9ffe1' : '#e8fff7');
   hand.copy(wristOffset);
   if (rightArm) rightArm.localToWorld(hand);
@@ -81,6 +164,8 @@ function drawWeb(dt, reeling) {
   const slack = Math.min(2, Math.max(0, motion.length - renderPosition.distanceTo(motion.anchor)) * 0.25);
   const fired = 1 - (1 - Math.min(webAge / 0.09, 1)) ** 2;
   lastRopePoint.copy(hand);
+  guidePoints.setXYZ(0, hand.x, hand.y, hand.z);
+  let guideDistance = 0;
   for (let i = 0; i < segmentCount; i++) {
     const t = (i + 1) * fired / segmentCount;
     nextRopePoint.lerpVectors(hand, motion.anchor, t).y -= slack * 4 * t * (1 - t);
@@ -89,8 +174,12 @@ function drawWeb(dt, reeling) {
     piece.position.copy(lastRopePoint).addScaledVector(ropeDelta, 0.5);
     piece.scale.y = ropeDelta.length();
     piece.quaternion.setFromUnitVectors(up, ropeDelta.normalize());
+    guideDistance += piece.scale.y;
+    guidePoints.setXYZ(i + 1, nextRopePoint.x, nextRopePoint.y, nextRopePoint.z);
+    guideDistances.setX(i + 1, guideDistance);
     lastRopePoint.copy(nextRopePoint);
   }
+  guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
 const defaults = { yaw: 0.38, pitch: 0.22, distance: 9.5 };
@@ -131,10 +220,6 @@ function updateCamera(dt, snap = false) {
   avatar.visible = camera.position.distanceToSquared(subject) > 1.25;
 }
 
-const keys = new Set();
-const pointer = new THREE.Vector2(-1, -1);
-let pointerVisible = true;
-let turning = false;
 let shotNotice = '';
 let noticeTime = 0;
 function setPointer(event) {
@@ -157,9 +242,9 @@ const aimMessages = {
   front: 'E · 사이를 가린 건물 앞면에 연결',
   air: 'E · 공중에 고정',
 };
-function showNotice(message) {
+function showNotice(message, duration = 0.95) {
   shotNotice = message;
-  noticeTime = 0.95;
+  noticeTime = duration;
 }
 
 function fireWeb() {
@@ -168,60 +253,43 @@ function fireWeb() {
     cursorCoordinate(pointer.y, viewport.clientHeight));
   if (aim && motion.attach(aim.point)) {
     webAge = 0;
+    flashTime = 0;
     noticeTime = 0;
     sound.play('throw');
+  } else {
+    showNotice('연결할 지점을 찾지 못했습니다. 조준을 옮겨 보세요.');
   }
 }
 
-canvas.addEventListener('mousedown', (event) => {
-  if (event.button !== 2) return;
-  event.preventDefault();
-  turning = true;
-  setPointer(event);
-});
-addEventListener('mousemove', (event) => {
-  setPointer(event);
-  if (!turning) return;
-  orbit.yaw -= event.movementX * 0.004;
-  orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + event.movementY * 0.004, -0.55, 1.3);
-});
-canvas.addEventListener('mouseleave', () => { pointerVisible = false; });
-addEventListener('mouseup', (event) => {
-  if (event.button === 2) turning = false;
-});
-canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+function releaseWeb() {
+  if (!motion.anchor) return;
+  if (webAge < 0.18) {
+    endpoint.position.copy(motion.anchor);
+    flashTime = RELEASE_FLASH;
+  }
+  motion.release();
+  showNotice('E를 놓아 해제 · 다시 걸려면 E를 누른 채 유지', 1.4);
+}
+
 canvas.addEventListener('wheel', (event) => {
   orbit.distance = THREE.MathUtils.clamp(orbit.distance * 0.9 ** (-Math.sign(event.deltaY)), 4, 20);
 });
-addEventListener('keydown', (event) => {
-  keys.add(event.code);
-  if (event.code === 'Space') event.preventDefault();
-  if (event.repeat) return;
-  if (event.code === 'KeyE') fireWeb();
-  if (event.code === 'Space') motion.jump();
-  if (event.code === 'KeyM') {
+function handleAction(key) {
+  if (key === 'Space') motion.jump();
+  if (key === 'KeyM') {
     sound.toggleMute();
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
   }
-  if (event.code === 'KeyC') {
+  if (key === 'KeyC') {
     Object.assign(orbit, defaults);
     orbit.yaw = Math.atan2(-Math.sin(avatar.rotation.y), -Math.cos(avatar.rotation.y));
     updateCamera(0, true);
   }
-  if (event.code === 'KeyR') {
+  if (key === 'KeyR') {
     if (motion.anchor) showNotice('E를 놓은 뒤 복귀할 수 있습니다.');
     else reset();
   }
-});
-addEventListener('keyup', (event) => {
-  keys.delete(event.code);
-  if (event.code === 'KeyE') motion.release();
-});
-addEventListener('blur', () => {
-  keys.clear();
-  turning = false;
-  pointerVisible = false;
-});
+}
 
 function updateInput() {
   forward.set(-Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw));
@@ -280,6 +348,7 @@ function showHUD(reeling) {
   let hint = aimMessages[aim?.kind] ?? 'E · 조준 방향에 연결';
   if (motion.anchor) hint = `줄 ${motion.length.toFixed(1)} m · E를 놓으면 해제`;
   if (noticeTime > 0) hint = shotNotice;
+  if (!document.hasFocus()) hint = motion.anchor ? '연결 유지 · 화면을 클릭해 조작 계속' : '화면을 클릭한 뒤 E를 누른 채 유지';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
   const speed = String(Math.round(motion.velocity.length() * 3.6));
   if (speedLabel.textContent !== speed) speedLabel.textContent = speed;
@@ -292,11 +361,14 @@ function reset() {
   Object.assign(orbit, defaults);
   avatar.rotation.set(0, Math.PI + defaults.yaw, 0);
   noticeTime = 0;
+  flashTime = 0;
   accumulator = 0;
   updateCamera(0, true);
 }
 
 reset();
+ready = true;
+if (keys.has('KeyE')) fireWeb();
 let previous = null;
 renderer.setAnimationLoop((time) => {
   const dt = previous === null ? 0 : Math.min((time - previous) / 1000, 0.2);
