@@ -228,6 +228,7 @@ function updateCamera(dt, snap = false) {
 
 let shotNotice = '';
 let noticeTime = 0;
+let wallKickTime = 0;
 function aimAtCenter() {
   aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
   setLookDirection(aimRay.direction);
@@ -283,7 +284,7 @@ canvas.addEventListener('wheel', (event) => {
 });
 function handleAction(key) {
   if (key === 'Escape' && document.pointerLockElement === canvas) document.exitPointerLock();
-  if (key === 'Space') motion.jump();
+  if (key === 'Space' && motion.jump() === 'wall-kick') wallKickTime = 0.28;
   if (key === 'KeyM') {
     sound.toggleMute();
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
@@ -323,7 +324,7 @@ function updateAvatar(dt) {
   avatar.rotation.x = THREE.MathUtils.lerp(avatar.rotation.x, lean, blend);
   avatar.rotation.z = THREE.MathUtils.lerp(avatar.rotation.z, bank, blend);
   let clip = 'idle';
-  if (!motion.grounded) clip = motion.anchor || motion.velocity.y <= 0 ? 'fall' : 'jump';
+  if (!motion.grounded) clip = wallKickTime > 0 || (!motion.anchor && motion.velocity.y > 0) ? 'jump' : 'fall';
   else if (speed > 0.8) clip = speed > 4.5 ? 'sprint' : 'walk';
   else if (motion.anchor) clip = 'holding-right-shoot';
   animation.play(clip);
@@ -347,8 +348,10 @@ function showHUD(reeling) {
     active = reeling ? 'reeling' : 'swing';
     if (reeling) message = '줄 감는 중';
     else message = motion.taut ? '스윙 · 줄이 팽팽함' : '스윙 · 줄이 느슨함';
-    message += ` · ${motion.length.toFixed(1)} m`;
   }
+  if (wallKickTime > 0) message = '벽 킥';
+  else if (motion.canWallKick) message = '벽 접촉 · Space 벽 킥';
+  if (motion.anchor) message += ` · ${motion.length.toFixed(1)} m`;
   viewport.dataset.state = active;
   if (status.textContent !== message) status.textContent = message;
   let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
@@ -367,6 +370,7 @@ function reset() {
   Object.assign(orbit, defaults);
   avatar.rotation.set(0, Math.PI + defaults.yaw, 0);
   noticeTime = 0;
+  wallKickTime = 0;
   flashTime = 0;
   accumulator = 0;
   updateCamera(0, true);
@@ -382,6 +386,7 @@ renderer.setAnimationLoop((time) => {
   previous = time;
   accumulator += dt;
   noticeTime -= dt;
+  wallKickTime -= dt;
   updateInput();
   const reeling = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const wasGrounded = motion.grounded;

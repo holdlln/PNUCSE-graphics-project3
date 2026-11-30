@@ -7,6 +7,9 @@ const GRAVITY = 21;
 const MAX_SPEED = 36;
 const MAX_REEL_SPEED = 22;
 const REEL_ACCELERATION = 80;
+const WALL_CONTACT_WINDOW = 0.14;
+const WALL_KICK_OUT = 11.5;
+const WALL_KICK_UP = 10;
 const AXES = ['x', 'y', 'z'];
 const SKIN = 0.001;
 
@@ -31,7 +34,7 @@ function sweepBox(start, delta, box) {
     if (enter > exit) return null;
   }
   if (!axis || enter < 0 || enter > 1) return null;
-  return { time: enter, axis, sign: -Math.sign(delta[axis]) };
+  return { time: enter, axis, sign: -Math.sign(delta[axis]), wall: axis !== 'y' };
 }
 
 export class WebMotion {
@@ -51,6 +54,7 @@ export class WebMotion {
     this.radial = new Vector3();
     this.steering = new Vector3();
     this.target = new Vector3();
+    this.wallNormal = new Vector3();
     this.reset();
   }
 
@@ -59,6 +63,7 @@ export class WebMotion {
     this.previousPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
     this.grounded = true;
+    this.wallContactTime = 0;
     this.release();
   }
 
@@ -79,13 +84,26 @@ export class WebMotion {
   }
 
   jump() {
-    if (!this.grounded) return;
-    this.velocity.y = 8.7;
-    this.grounded = false;
+    if (this.grounded) {
+      this.velocity.y = 8.7;
+      this.grounded = false;
+      return 'jump';
+    }
+    if (!this.canWallKick) return null;
+    const outward = this.velocity.dot(this.wallNormal);
+    this.velocity.addScaledVector(this.wallNormal, Math.max(0, WALL_KICK_OUT - outward));
+    this.velocity.y = Math.max(this.velocity.y, WALL_KICK_UP);
+    this.wallContactTime = 0;
+    return 'wall-kick';
+  }
+
+  get canWallKick() {
+    return !this.grounded && this.wallContactTime > 0;
   }
 
   step(dt, move, reel) {
     this.previousPosition.copy(this.position);
+    this.wallContactTime -= dt;
     if (this.grounded) {
       const response = 1 - Math.exp(-(move.lengthSq() ? 7 : 10) * dt);
       this.velocity.x += (move.x * 7 - this.velocity.x) * response;
@@ -159,8 +177,14 @@ export class WebMotion {
       this.position[axis] += sign * SKIN;
       if (this.velocity[axis] * sign < 0) this.velocity[axis] = 0;
       if (axis === 'y' && sign > 0) this.grounded = true;
+      if (contact.wall) {
+        this.wallNormal.set(0, 0, 0);
+        this.wallNormal[axis] = sign;
+        this.wallContactTime = WALL_CONTACT_WINDOW;
+      }
       remaining.multiplyScalar(1 - time);
       remaining[axis] = 0;
     }
+    if (this.grounded) this.wallContactTime = 0;
   }
 }
