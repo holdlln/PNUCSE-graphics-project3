@@ -1,10 +1,14 @@
-export const CITY_SIZE = 320;
+export const CITY_SIZE = 384;
 
 const COMMERCIAL = 'city-kit-commercial/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
-const STREET_X = [-120, -72, -24, 24, 72, 120];
-const STREET_Z = [-112, -64, -16, 16, 64, 112];
+const CORE_STREET_X = [-120, -72, -24, 24, 72, 120];
+const CORE_STREET_Z = [-112, -64, -16, 16, 64, 112];
+const OUTER_BLOCK_SPAN = 56;
+const addOuterStreets = (streets) => [streets[0] - OUTER_BLOCK_SPAN, ...streets, streets.at(-1) + OUTER_BLOCK_SPAN];
+const STREET_X = addOuterStreets(CORE_STREET_X);
+const STREET_Z = addOuterStreets(CORE_STREET_Z);
 const towerProfiles = [
   { variant: 'a', height: 47, scale: 0.85 },
   { variant: 'b', height: 64, scale: 0.92 },
@@ -60,6 +64,29 @@ function createStreets(props) {
   return streets;
 }
 
+function placeBlockRing(props, blocks, streetsX, streetsZ, staggeredLots = false) {
+  const lastColumn = streetsX.length - 2;
+  const lastRow = streetsZ.length - 2;
+  for (let column = 0; column <= lastColumn; column++) {
+    for (let row = 0; row <= lastRow; row++) {
+      if (column > 0 && column < lastColumn && row > 0 && row < lastRow) continue;
+      const left = streetsX[column], right = streetsX[column + 1];
+      const north = streetsZ[row], south = streetsZ[row + 1];
+      const width = right - left, depth = south - north;
+      blocks.push({ x: (left + right) / 2, z: (north + south) / 2, width: width - TILE, depth: depth - TILE });
+      const lotsZ = depth < 40 ? [(north + south) / 2] : [north + 13, south - 13];
+      for (const [side, x] of [left + 13, right - 13].entries()) {
+        // Stagger the outer towers across each block to leave a clear flight path.
+        const lots = staggeredLots && lotsZ.length === 2 ? [(column + row + side) % 2] : lotsZ.keys();
+        for (const lot of lots) {
+          const profile = towerProfiles[(column + 2 * row + side + 3 * lot) % towerProfiles.length];
+          props.push(tower(profile, [x, 0, lotsZ[lot]], 90 * ((column + row + side + lot) % 4)));
+        }
+      }
+    }
+  }
+}
+
 export function createDistrict(starterProps) {
   let buildingIndex = 0;
   const props = starterProps.filter(({ model }) => !starterRoads.has(model)).map((prop) => {
@@ -73,24 +100,7 @@ export function createDistrict(starterProps) {
   props.push(spawnTower, tower({ variant: 'c', height: 68, scale: 0.9 }, [51, 0, -8]));
 
   const blocks = [];
-  const lastColumn = STREET_X.length - 2;
-  const lastRow = STREET_Z.length - 2;
-  for (let column = 0; column <= lastColumn; column++) {
-    for (let row = 0; row <= lastRow; row++) {
-      // Keep the original central blocks and populate the new ring around them.
-      if (column > 0 && column < lastColumn && row > 0 && row < lastRow) continue;
-      const left = STREET_X[column], right = STREET_X[column + 1];
-      const north = STREET_Z[row], south = STREET_Z[row + 1];
-      const width = right - left, depth = south - north;
-      blocks.push({ x: (left + right) / 2, z: (north + south) / 2, width: width - TILE, depth: depth - TILE });
-      const lotsZ = depth < 40 ? [(north + south) / 2] : [north + 13, south - 13];
-      for (const [side, x] of [left + 13, right - 13].entries()) {
-        for (const [lot, z] of lotsZ.entries()) {
-          const profile = towerProfiles[(column + 2 * row + side + 3 * lot) % towerProfiles.length];
-          props.push(tower(profile, [x, 0, z], 90 * ((column + row + side + lot) % 4)));
-        }
-      }
-    }
-  }
+  placeBlockRing(props, blocks, CORE_STREET_X, CORE_STREET_Z);
+  placeBlockRing(props, blocks, STREET_X, STREET_Z, true);
   return { props, streets: createStreets(starterProps), blocks, spawnTower };
 }
