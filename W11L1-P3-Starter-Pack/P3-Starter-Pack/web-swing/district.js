@@ -1,17 +1,18 @@
 const COMMERCIAL = 'city-kit-commercial/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
-export const ROAD_WIDTH = TILE * 1.5;
+export const ROAD_WIDTH = 14;
 const CITY_MARGIN = 3 * TILE;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
-const AVENUE_TOWER_OFFSET = 24;
-const OUTER_BLOCK_SPANS = [48, 40, 48, 40, 48, 40, 48, 24];
+const AVENUE_TOWER_OFFSET = 29;
+const AVENUE_START_Z = -72;
+const OUTER_BLOCK_SPANS = [56, 48, 56, 48, 56, 48, 56, 32];
 const AVENUE_BLOCK_SPAN = 48;
 const AVENUE_EXTENSION_ROWS = 0;
 const streetRings = [{
-  x: [-104, -64, -24, 24, 64, 104],
-  z: [-104, -64, -16, 16, 64, 104],
+  x: [-120, -72, -24, 24, 72, 120],
+  z: [-120, AVENUE_START_Z, -16, 16, -AVENUE_START_Z, 120],
 }];
 const extendStreets = (streets, span) => [streets[0] - span, ...streets, streets.at(-1) + span];
 for (const span of OUTER_BLOCK_SPANS) {
@@ -39,8 +40,8 @@ function urbanBuilding(pos, rotY, towerHeight, paint, seed, block, avenue) {
   const downtown = Math.abs(x - AVENUE_X) < 125 && z > -155 && z < 200;
   const tall = avenue || seed % 10 >= (downtown ? 2 : 4);
   const forms = tall ? towerForms : midriseForms;
-  const width = Math.min(block.width - 2 - 2 * Math.abs(x - block.x), avenue ? 16 + (seed % 3) : 20 + (seed % 8));
-  const depth = Math.min(block.depth - 2 - 2 * Math.abs(z - block.z), 17 + ((seed >>> 11) % 9));
+  const width = Math.min(block.width - 2 - 2 * Math.abs(x - block.x), avenue ? 20 + (seed % 3) : 25 + (seed % 8));
+  const depth = Math.min(block.depth - 2 - 2 * Math.abs(z - block.z), 22 + ((seed >>> 11) % 9));
   return {
     form: forms[(seed >>> 6) % forms.length],
     pos, rotY, paint, footprint: [width, depth],
@@ -145,13 +146,13 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       }
       // Keep the sides of each block open. Stagger the two rows of avenue anchors along Z.
       let side = 0;
-      if (south > -64) {
+      if (south > AVENUE_START_Z) {
         if (left === AVENUE_X) side = 1;
         else if (right === AVENUE_X) side = -1;
       }
       const height = towerHeights[(column + 3 * row) % towerHeights.length];
       const x = side ? AVENUE_X + side * AVENUE_TOWER_OFFSET : centerX;
-      const stagger = Math.min(11, (south - north) / 2 - 12);
+      const stagger = Math.min(8, Math.max(0, (block.depth - 18) / 2));
       const z = centerZ + side * stagger;
       const heading = side ? (column + row) % 4 : (seed >>> 18) % 4;
       props.push(urbanBuilding([x, 0, z], 90 * heading, side ? Math.max(height, 79) : height,
@@ -163,7 +164,7 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
 function createAvenueSidewalks() {
   const walks = [];
   const width = 4;
-  for (let row = STREET_Z.indexOf(-64); row < STREET_Z.length - 1; row++) {
+  for (let row = STREET_Z.indexOf(AVENUE_START_Z); row < STREET_Z.length - 1; row++) {
     const north = STREET_Z[row], south = STREET_Z[row + 1];
     for (const side of [-1, 1]) {
       walks.push({ x: AVENUE_X + side * (ROAD_WIDTH + width) / 2, z: (north + south) / 2,
@@ -181,13 +182,15 @@ export function createDistrict(starterProps) {
     if (openStarterLots.has(`${x},${z}`)) return [];
     const { seed, paint } = styleAt(x, z);
     const compact = prop.model.startsWith(COMMERCIAL);
-    // Fit the original pair between the wider roads by setting them side by side.
-    const pos = compact ? [Math.sign(x) * (44 + Math.sign(z) * 8.25), y, 0] : prop.pos;
+    // Keep the starter blocks close to the center while clearing the wider road edges.
+    const pos = compact ? [Math.sign(x) * (48 + Math.sign(z) * 9.75), y, 0]
+      : [x + Math.sign(x) * 3, y, z + Math.sign(z) * (x === 0 ? 1 : 3)];
+    const footprint = compact ? [12.2, 12.8] : [14.4, x === 0 ? 9.6 : 12];
     return [{
       form: compact ? 'exchange' : midriseForms[seed % midriseForms.length],
       pos, rotY: prop.rotY, paint,
       height: (compact ? 56 : 38) + ((seed >>> 12) % 17),
-      footprint: compact ? [9.8, 9.4] : [11.8, 9.6],
+      footprint,
     }];
   });
 
@@ -198,9 +201,9 @@ export function createDistrict(starterProps) {
   placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1 });
   props.push(
     { form: 'terrace', pos: [AVENUE_X - AVENUE_TOWER_OFFSET, 0, 48], rotY: 0, height: 79,
-      footprint: [17, 18], paint: '#f2f0ed' },
+      footprint: [21, 22], paint: '#f2f0ed' },
     { form: 'glass', pos: [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 48], rotY: 90, height: 96,
-      footprint: [17, 18], paint: '#f7f6f4' },
+      footprint: [21, 22], paint: '#f7f6f4' },
   );
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
