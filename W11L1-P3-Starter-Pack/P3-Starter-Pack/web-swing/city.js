@@ -47,9 +47,8 @@ export async function loadCity(scene, renderer) {
   const width = max.x - min.x, depth = max.z - min.z;
   const centerX = (min.x + max.x) / 2, centerZ = (min.z + max.z) / 2;
   const citySpan = Math.max(width, depth);
-  const haze = new THREE.Color(DUSK_HAZE);
-  scene.background = haze;
-  scene.fog = new THREE.FogExp2(haze, 1 / (citySpan * 0.79));
+  scene.background = new THREE.Color(DUSK_HAZE);
+  scene.fog = new THREE.FogExp2('#cfc1c7', 1 / (citySpan * 0.79));
   scene.add(createSunsetSky());
 
   const hdr = await new RGBELoader().loadAsync('../assets/hdri/venice_sunset_1k.hdr');
@@ -59,8 +58,8 @@ export async function loadCity(scene, renderer) {
   hdr.dispose();
   pmrem.dispose();
 
-  const sun = new THREE.DirectionalLight('#ffd6b9', 2.55);
-  const twilight = new THREE.HemisphereLight('#efcee8', '#75668b', 0.85);
+  const sun = new THREE.DirectionalLight('#ffead7', 2.55);
+  const twilight = new THREE.HemisphereLight('#e5e1df', '#85858b', 0.85);
   sun.target.position.set(centerX, 0, centerZ);
   sun.position.set(centerX - citySpan * 0.5, citySpan * 0.46, centerZ + citySpan * 0.67);
   sun.castShadow = true;
@@ -83,14 +82,14 @@ export async function loadCity(scene, renderer) {
 
   const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
   const pavement = new THREE.MeshStandardMaterial({
-    color: '#aaa0a8', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: '#a4a0a0', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const batches = new Map();
   const pavementGeometry = new THREE.PlaneGeometry(1, 1);
   const gardenPavement = pavement.clone();
   gardenPavement.color.set('#8f9b7b');
   const avenuePavement = pavement.clone();
-  avenuePavement.color.set('#dab29a');
+  avenuePavement.color.set('#b4a99d');
   avenuePavement.polygonOffsetFactor = -2;
   avenuePavement.polygonOffsetUnits = -2;
   function placePavement({ x, z, width, depth }, material, height, label) {

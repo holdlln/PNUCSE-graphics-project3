@@ -24,31 +24,26 @@ export const CITY_BOUNDS = {
   min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN },
   max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
 };
-const towerHeights = [51, 69, 60, 96, 79];
+const towerHeights = [63, 81, 72, 104, 91];
 const towerForms = ['terrace', 'exchange', 'glass'];
 const midriseForms = ['cornice', 'masonry', 'loft'];
-const facadePalettes = [
-  ['#ffddc6', '#edb6ba', '#f7c9ad', '#d9b6c4', '#ffebd6'],
-  ['#e0d8f8', '#b8cde9', '#d8bbdb', '#d9e8ee', '#e6c2e9'],
-  ['#ffe1c4', '#c8e4da', '#ffeac9', '#eed0c3', '#c4d8e5'],
-];
+const facadeShades = ['#ffffff', '#f2f0ed', '#ebeae8', '#e4e3e1', '#f7f6f4'];
 function styleAt(x, z) {
   const seed = (Math.imul(x + 613, 73856093) ^ Math.imul(z + 331, 19349663)) >>> 0;
-  const palette = facadePalettes[x < -72 ? 0 : z < -40 ? 1 : 2];
-  return { seed, paint: palette[(seed >>> 12) % palette.length] };
+  return { seed, paint: facadeShades[(seed >>> 12) % facadeShades.length] };
 }
 
 function urbanBuilding(pos, rotY, towerHeight, paint, seed, block, avenue) {
   const [x, , z] = pos;
   const downtown = Math.abs(x - AVENUE_X) < 125 && z > -155 && z < 200;
-  const tall = avenue || seed % 10 >= (downtown ? 3 : 6);
+  const tall = avenue || seed % 10 >= (downtown ? 2 : 4);
   const forms = tall ? towerForms : midriseForms;
   const width = Math.min(block.width - 2, avenue ? 16 + (seed % 3) : 22 + (seed % 8));
   const depth = Math.min(block.depth - 2 - 2 * Math.abs(z - block.z), 19 + ((seed >>> 11) % 9));
   return {
     form: forms[(seed >>> 6) % forms.length],
     pos, rotY, paint, footprint: [width, depth],
-    height: tall ? towerHeight : 24 + ((seed >>> 10) % 22),
+    height: tall ? towerHeight : 38 + ((seed >>> 10) % 22),
   };
 }
 
@@ -61,7 +56,7 @@ function addGarden(props, x, z, width, depth, seed) {
       model: 'nature-kit/' + model,
       pos: [x + Math.cos(angle) * width * 0.34, 0, z + Math.sin(angle) * depth * 0.34],
       scale: 1.13 + ((seed >>> (i + 8)) % 4) * 0.12,
-      paint: ((seed + i) % 3 === 0 ? '#e8b4c8' : '#b3cfb0'),
+      paint: ((seed + i) % 3 === 0 ? '#a2a88f' : '#acb59c'),
       scenery: true,
     });
   }
@@ -172,7 +167,7 @@ export function createDistrict(starterProps) {
     return [{
       form: compact ? 'exchange' : midriseForms[seed % midriseForms.length],
       pos: prop.pos, rotY: prop.rotY, paint,
-      height: (compact ? 42 : 28) + ((seed >>> 12) % 17),
+      height: (compact ? 56 : 38) + ((seed >>> 12) % 17),
       footprint: compact ? [9.8, 9.4] : [12.4, 11.2],
     }];
   });
@@ -184,9 +179,9 @@ export function createDistrict(starterProps) {
   placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1 });
   props.push(
     { form: 'terrace', pos: [AVENUE_X - AVENUE_TOWER_OFFSET, 0, 51], rotY: 0, height: 79,
-      footprint: [17, 18], paint: '#ffd4ba' },
+      footprint: [17, 18], paint: '#f2f0ed' },
     { form: 'glass', pos: [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 51], rotY: 90, height: 96,
-      footprint: [17, 18], paint: '#e2cbec' },
+      footprint: [17, 18], paint: '#f7f6f4' },
   );
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
