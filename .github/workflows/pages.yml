@@ -1,0 +1,52 @@
+# Publish the web-swing game to GitHub Pages.
+# Only the browser game is uploaded (web-swing, the shared web modules, scene.json and
+# assets); the Python version and docs stay in the repository.
+name: Deploy web-swing to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'W11L1-P3-Starter-Pack/P3-Starter-Pack/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}web-swing/
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        run: |
+          src=W11L1-P3-Starter-Pack/P3-Starter-Pack
+          mkdir -p _site
+          cp -r "$src/web" "$src/web-swing" "$src/assets" "$src/scene.json" _site/
+          # The site root opens the game directly.
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>웹스윙 시뮬레이터</title>
+          <meta http-equiv="refresh" content="0; url=./web-swing/">
+          <a href="./web-swing/">웹스윙 시뮬레이터로 이동</a>
+          HTML
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
