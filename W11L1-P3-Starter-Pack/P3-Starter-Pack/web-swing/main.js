@@ -8,6 +8,7 @@ import { MAX_WEB_BENDS } from './web-route.js';
 
 const viewport = document.getElementById('viewport');
 const status = document.getElementById('status');
+const statusValue = document.getElementById('status-value');
 const aimLabel = document.getElementById('aim');
 const cursor = document.getElementById('cursor');
 const speedLabel = document.getElementById('speed');
@@ -39,9 +40,9 @@ canvas.addEventListener('click', async () => {
   if (!ready || document.pointerLockElement === canvas) return;
   try {
     if (typeof canvas.requestPointerLock === 'function') await canvas.requestPointerLock();
-    else showNotice('오른쪽 버튼을 누른 채 마우스로 시점을 돌리세요.');
+    else showNotice('우클릭 드래그로 시점 회전');
   } catch {
-    showNotice('오른쪽 버튼을 누른 채 마우스로 시점을 돌리세요.');
+    showNotice('우클릭 드래그로 시점 회전');
   }
 });
 document.addEventListener('pointerlockchange', () => {
@@ -63,7 +64,7 @@ addEventListener('keydown', (event) => {
       sound.resume();
       fireWeb();
     } else {
-      aimLabel.textContent = '도시가 열릴 때까지 E를 유지하세요.';
+      aimLabel.textContent = '로딩 중에는 E를 유지하세요';
     }
     return;
   }
@@ -283,14 +284,16 @@ function aimAtCenter() {
   return findWebTarget(aimRay, motion.position, targetIndex);
 }
 
-const aimMessages = {
-  surface: 'E · 표면에 연결',
-  blocked: '장애물에 가려 연결할 수 없습니다.',
+const stateLabels = {
+  grounded: '이동',
+  flight: '비행',
+  dive: '급강하',
+  swing: '스윙',
+  reeling: '줄 감기',
+  slingshot: '슬링샷',
 };
-const nextAimMessages = {
-  surface: 'Q · 두 번째 줄 / E를 놓고 다시 눌러 이어 걸기',
-  blocked: '다음 부착점이 가려져 있습니다.',
-};
+const aimMessages = { surface: 'E · 줄 걸기', blocked: '표면이 가려짐', miss: '표면을 조준하세요' };
+const nextAimMessages = { surface: 'E 다시 걸기 · Q 두 번째 줄', blocked: '다음 표면이 가려짐', miss: '다음 표면을 조준하세요' };
 function showNotice(message, duration = 0.95) {
   shotNotice = message;
   noticeTime = duration;
@@ -300,7 +303,7 @@ function fireWeb() {
   if (motion.anchor) return;
   const aim = aimAtCenter();
   if (!aim) {
-    showNotice('허공에는 줄을 걸 수 없습니다.');
+    showNotice('표면을 조준하세요');
     return;
   }
   if (aim.kind === 'blocked') {
@@ -313,7 +316,7 @@ function fireWeb() {
     noticeTime = 0;
     sound.play('throw');
   } else {
-    showNotice('연결할 지점을 찾지 못했습니다. 조준을 옮겨 보세요.');
+    showNotice('다른 표면을 조준하세요');
   }
 }
 
@@ -324,17 +327,17 @@ function toggleSecondWeb() {
     return;
   }
   if (!motion.anchor) {
-    showNotice('E를 유지한 채 Q로 두 번째 줄을 거세요.');
+    showNotice('E로 먼저 줄을 거세요');
     return;
   }
   const aim = aimAtCenter();
   if (aim?.kind !== 'surface') {
-    showNotice(aim?.kind === 'blocked' ? '두 번째 지점이 가려져 있습니다.' : '다른 표면을 조준하세요.');
+    showNotice(aim?.kind === 'blocked' ? '두 번째 표면이 가려짐' : '다른 표면을 조준하세요');
     return;
   }
   const result = motion.attachSecond(aim.point);
   if (result !== 'attached') {
-    showNotice(result === 'blocked' ? '두 줄의 경로가 열려 있어야 합니다.' : '더 떨어진 부착점을 조준하세요.');
+    showNotice(result === 'blocked' ? '두 줄의 경로가 가려짐' : '더 먼 표면을 조준하세요');
     return;
   }
   noticeTime = 0;
@@ -350,7 +353,7 @@ function releaseWeb() {
   const launched = motion.launchSlingshot();
   motion.release();
   if (launched) slingCameraTime = SLING_CAMERA_TIME;
-  showNotice(launched ? '슬링샷 발사 · E로 다시 연결' : 'E를 놓아 해제 · 다시 걸려면 E를 누른 채 유지', 1.4);
+  showNotice(launched ? '슬링샷 발사 · E로 연결' : '줄 해제 · E로 다시 연결', 1.4);
 }
 
 canvas.addEventListener('wheel', (event) => {
@@ -371,7 +374,7 @@ function handleAction(key) {
     updateCamera(0, true);
   }
   if (key === 'KeyR') {
-    if (motion.anchor) showNotice('E를 놓은 뒤 복귀할 수 있습니다.');
+    if (motion.anchor) showNotice('E를 놓고 R로 복귀');
     else reset();
   }
 }
@@ -419,37 +422,37 @@ function updateAvatar(dt) {
 }
 
 function showHUD(reeling) {
-  const aim = aimAtCenter();
-  const aimKind = aim?.kind ?? 'miss';
+  const aimKind = aimAtCenter()?.kind ?? 'miss';
   cursor.dataset.aim = aimKind;
   aimLabel.dataset.aim = aimKind;
   let active = motion.grounded ? 'grounded' : 'flight';
-  let message = motion.grounded ? '이동 · Space로 점프' : '자유 비행';
-  if (motion.diving) {
-    active = 'dive';
-    message = '급강하 중';
-  } else if (motion.anchor) {
-    active = reeling ? 'reeling' : 'swing';
-    if (reeling) message = '줄 감는 중';
-    else message = motion.taut ? '스윙 · 줄이 팽팽함' : '스윙 · 줄이 느슨함';
-  }
-  if (wallKickTime > 0) message = '벽 킥';
-  else if (motion.canWallKick) message = '벽 접촉 · Space 벽 킥';
+  let value = '';
   if (motion.slingshot) {
     active = 'slingshot';
-    message = `슬링샷 · ${Math.round(motion.slingshot.charge * 100)}%`;
+    value = `${Math.round(motion.slingshot.charge * 100)}%`;
+  } else if (motion.diving) {
+    active = 'dive';
   } else if (motion.anchor) {
-    message += ` · ${motion.length.toFixed(1)} m`;
-    if (motion.webRoute.bends.length) message += ' · 모서리에 걸림';
+    active = reeling ? 'reeling' : 'swing';
+    const ropeStatus = motion.webRoute.bends.length ? '모서리' : (motion.taut ? '팽팽함' : '느슨함');
+    value = `${ropeStatus} · ${motion.length.toFixed(1)} m`;
   }
-  viewport.dataset.state = active;
+  if (viewport.dataset.state !== active) {
+    viewport.dataset.state = active;
+    status.dataset.state = active;
+  }
+  const message = wallKickTime > 0 && !motion.slingshot ? '벽 킥' : stateLabels[active];
   if (status.textContent !== message) status.textContent = message;
-  let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
-  if (motion.anchor) hint = nextAimMessages[aimKind] ?? '다음 줄을 걸 표면을 조준하세요.';
-  if (motion.diving && aimKind === 'surface') hint = 'E · 급강하에서 스윙으로 전환';
-  if (motion.slingshot) hint = 'S로 당기기 · E를 놓아 발사 · Q로 취소';
+  if (statusValue.textContent !== value) {
+    statusValue.textContent = value;
+    statusValue.hidden = !value;
+  }
+  let hint = (motion.anchor ? nextAimMessages : aimMessages)[aimKind];
+  if (motion.diving && aimKind === 'surface') hint = 'E · 스윙 전환';
+  if (motion.canWallKick) hint = 'Space · 벽 킥';
+  if (motion.slingshot) hint = 'S 당기기 · E 놓아 발사 · Q 취소';
   if (noticeTime > 0) hint = shotNotice;
-  if (!document.hasFocus()) hint = motion.anchor ? '연결 유지 · 화면을 클릭해 조작 계속' : '화면을 클릭한 뒤 E를 누른 채 유지';
+  if (!document.hasFocus()) hint = '화면 클릭 · 조작 계속';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
   const speed = String(Math.round(motion.velocity.length() * 3.6));
   if (speedLabel.textContent !== speed) speedLabel.textContent = speed;
@@ -528,7 +531,7 @@ renderer.setAnimationLoop((time) => {
     accumulator -= STEP;
     if (motion.position.y - TORSO_HEIGHT <= playBounds.river.level) {
       reset();
-      showNotice('강에 닿아 첨탑으로 복귀했어요.');
+      showNotice('첨탑으로 복귀');
       break;
     }
   }

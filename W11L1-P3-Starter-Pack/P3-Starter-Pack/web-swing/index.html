@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>스파이더맨 - 웹스윙 시뮬레이션</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=41">
+  <link rel="stylesheet" href="./style.css?v=42">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=41",
-        "./city.js": "./city.js?v=41",
-        "./district.js": "./district.js?v=41",
-        "./motion.js": "./motion.js?v=41",
-        "./surfaces.js": "./surfaces.js?v=41",
-        "./landmark.js": "./landmark.js?v=41",
-        "./web-route.js": "./web-route.js?v=41",
-        "./sunset.js": "./sunset.js?v=41",
-        "./architecture.js": "./architecture.js?v=41",
-        "./waterfront.js": "./waterfront.js?v=41"
+        "./main.js": "./main.js?v=42",
+        "./city.js": "./city.js?v=42",
+        "./district.js": "./district.js?v=42",
+        "./motion.js": "./motion.js?v=42",
+        "./surfaces.js": "./surfaces.js?v=42",
+        "./landmark.js": "./landmark.js?v=42",
+        "./web-route.js": "./web-route.js?v=42",
+        "./sunset.js": "./sunset.js?v=42",
+        "./architecture.js": "./architecture.js?v=42",
+        "./waterfront.js": "./waterfront.js?v=42"
       }
     }
   </script>
@@ -31,8 +31,11 @@
   <div class="top-hud">
     <header>
       <h1>스파이더맨 - 웹스윙 시뮬레이션</h1>
-      <p id="status" role="status">도시를 불러오는 중…</p>
-      <p id="aim">가운데 조준 원을 표면에 맞추고 E를 누르세요.</p>
+      <div class="state-row">
+        <p id="status" role="status">로딩 중</p>
+        <span id="status-value" aria-hidden="true" hidden></span>
+      </div>
+      <p id="aim">표면을 조준하고 E를 누르세요</p>
     </header>
     <section class="music-player" aria-label="배경음악">
       <iframe title="Spotify에서 Sunflower 재생"
@@ -43,17 +46,18 @@
     </section>
   </div>
   <div id="cursor" hidden aria-hidden="true"></div>
-  <aside aria-label="조작 안내">
-    <p><kbd>E</kbd> 누르고 걸기 · 놓아서 비행 <kbd>Shift</kbd> 줄 감기</p>
-    <p><kbd>WASD</kbd> 이동·공중 조향 <kbd>Space</kbd> 점프·벽 킥</p>
-    <p><kbd>Q</kbd> 두 번째 줄 <kbd>S</kbd> 당겨서 슬링샷 <kbd>F</kbd> 한 번 눌러 급강하</p>
-    <p><kbd>화면 클릭</kbd> 마우스 시점 <kbd>Esc</kbd> 마우스 해제</p>
-    <p><kbd>휠</kbd> 줌 <kbd>C</kbd> 시점 복귀 <kbd>R</kbd> 첨탑 복귀 <kbd>M</kbd> 음소거</p>
-  </aside>
-  <div id="speedometer" aria-hidden="true"><span id="speed">0</span> <small>km/h</small></div>
+  <div class="bottom-hud">
+    <aside class="controls" aria-label="조작 안내">
+      <p><span><kbd>E</kbd> 눌러 걸기 · 놓아 풀기</span><span><kbd>Shift</kbd> 감기</span></p>
+      <p><span><kbd>WASD</kbd> 이동</span><span><kbd>Space</kbd> 점프·벽 킥</span><span><kbd>F</kbd> 급강하</span></p>
+      <p><span><kbd>Q</kbd> 두 번째 줄</span><span><kbd>S</kbd> 당기기</span><span><kbd>R</kbd> 복귀</span></p>
+      <p><span><kbd>클릭</kbd> 시점 잠금</span><span><kbd>Esc</kbd> 해제</span><span><kbd>M</kbd> 음소거</span></p>
+    </aside>
+    <div id="speedometer" aria-hidden="true"><span id="speed">0</span> <small>km/h</small></div>
+  </div>
   <script type="module">
     import('./main.js').catch((error) => {
-      document.getElementById('status').textContent = '도시를 열 수 없습니다.';
+      document.getElementById('status').textContent = '로드 실패';
       document.getElementById('aim').textContent = error.message;
       console.error(error);
     });
