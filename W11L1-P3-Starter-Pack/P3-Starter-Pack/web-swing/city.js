@@ -59,7 +59,7 @@ export async function loadCity(scene, renderer) {
   pmrem.dispose();
 
   const sun = new THREE.DirectionalLight('#ffead7', 2.55);
-  const twilight = new THREE.HemisphereLight('#e5e1df', '#85858b', 0.85);
+  const twilight = new THREE.HemisphereLight('#f0ece6', '#858991', 1.0);
   sun.target.position.set(centerX, 0, centerZ);
   sun.position.set(centerX - citySpan * 0.5, citySpan * 0.46, centerZ + citySpan * 0.67);
   sun.castShadow = true;
@@ -82,14 +82,14 @@ export async function loadCity(scene, renderer) {
 
   const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
   const pavement = new THREE.MeshStandardMaterial({
-    color: '#a4a0a0', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: '#b2b4b3', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const batches = new Map();
   const pavementGeometry = new THREE.PlaneGeometry(1, 1);
   const gardenPavement = pavement.clone();
   gardenPavement.color.set('#8f9b7b');
   const avenuePavement = pavement.clone();
-  avenuePavement.color.set('#b4a99d');
+  avenuePavement.color.set('#c4beb1');
   avenuePavement.polygonOffsetFactor = -2;
   avenuePavement.polygonOffsetUnits = -2;
   function placePavement({ x, z, width, depth }, material, height, label) {
@@ -126,6 +126,9 @@ export async function loadCity(scene, renderer) {
   }));
   const loadedStreets = Promise.all(streets.map(async (desc) => {
     const { obj } = await place(desc);
+    const [lengthScale, widthScale] = desc.stretch;
+    obj.scale.x *= lengthScale;
+    obj.scale.z *= widthScale;
     const surface = meshSurface(obj, obj.name);
     queueInstances(batches, obj);
     return surface;

@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const OBSERVATION_HEIGHT = 148;
 const SPIRE_HEIGHT = 215;
 const TIERS = [
-  { top: 17, width: 32, depth: 22, bays: [11, 7] },
-  { top: 34, width: 27, depth: 19, bays: [9, 7] },
+  { top: 17, width: 32, depth: 17.8, bays: [11, 7] },
+  { top: 34, width: 27, depth: 17.5, bays: [9, 7] },
   { top: 112, width: 22.4, depth: 17, bays: [9, 7] },
   { top: 135, width: 19.6, depth: 15.4, bays: [7, 5] },
   { top: 147, width: 17.6, depth: 13.6, bays: [7, 5] },
