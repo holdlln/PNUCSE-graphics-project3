@@ -1,15 +1,16 @@
 const COMMERCIAL = 'city-kit-commercial/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
+const CITY_MARGIN = 3 * TILE;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
 const AVENUE_TOWER_OFFSET = 20;
-const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
+const OUTER_BLOCK_SPANS = [40, 40, 40, 40, 40, 40, 40, 24];
 const AVENUE_BLOCK_SPAN = 48;
 const AVENUE_EXTENSION_ROWS = 0;
 const streetRings = [{
-  x: [-120, -72, -24, 24, 72, 120],
-  z: [-112, -64, -16, 16, 64, 112],
+  x: [-104, -64, -24, 24, 64, 104],
+  z: [-104, -64, -16, 16, 64, 104],
 }];
 const extendStreets = (streets, span) => [streets[0] - span, ...streets, streets.at(-1) + span];
 for (const span of OUTER_BLOCK_SPANS) {
@@ -20,8 +21,8 @@ const { x: STREET_X, z: INNER_STREET_Z } = streetRings.at(-1);
 const STREET_Z = [...INNER_STREET_Z, ...Array.from({ length: AVENUE_EXTENSION_ROWS },
   (_, i) => INNER_STREET_Z.at(-1) + (i + 1) * AVENUE_BLOCK_SPAN)];
 export const CITY_BOUNDS = {
-  min: { x: STREET_X[0] - 2 * TILE, z: STREET_Z[0] - 3 * TILE },
-  max: { x: STREET_X.at(-1) + 2 * TILE, z: STREET_Z.at(-1) + 3 * TILE },
+  min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN },
+  max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
 };
 const TOWER_HEIGHT_SCALE = 1.08;
 const towerProfiles = [
@@ -45,6 +46,8 @@ const openStarterLots = new Set([
   '-48,27', '-12,27', '12,27', '48,27',
   '-36,0', '36,0',
 ]);
+// Repeat six plazas in each quadrant to leave open turning space away from the avenue.
+const flightPlazas = new Set(['124,84', '164,164', '244,124', '284,244', '324,324', '396,396']);
 
 function createStreets(props) {
   const oldCrosswalks = new Map(props.filter(({ model }) => model === crosswalk)
@@ -95,6 +98,7 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       const north = streetsZ[row], south = streetsZ[row + 1];
       const centerX = (left + right) / 2, centerZ = (north + south) / 2;
       blocks.push({ x: centerX, z: centerZ, width: right - left - TILE, depth: south - north - TILE });
+      if (flightPlazas.has(`${Math.abs(centerX)},${Math.abs(centerZ)}`)) continue;
       // Keep the sides of each block open. Stagger the two rows of avenue anchors along Z.
       let side = 0;
       if (south > -64) {
@@ -104,7 +108,8 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       const profile = towerProfiles[(column + 3 * row) % towerProfiles.length];
       const placement = side ? { ...profile, height: Math.max(profile.height, 73) } : profile;
       const x = side ? AVENUE_X + side * AVENUE_TOWER_OFFSET : centerX;
-      const z = centerZ + side * 11;
+      const stagger = Math.min(11, (south - north) / 2 - 12);
+      const z = centerZ + side * stagger;
       props.push(tower(placement, [x, 0, z], 90 * ((column + row) % 4)));
     }
   }
