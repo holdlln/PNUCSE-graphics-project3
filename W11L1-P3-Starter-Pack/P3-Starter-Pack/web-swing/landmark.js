@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const OBSERVATION_HEIGHT = 148;
+const SPIRE_HEIGHT = 215;
 const TIERS = [
   { top: 17, width: 32, depth: 22, bays: [11, 7] },
   { top: 34, width: 27, depth: 19, bays: [9, 7] },
@@ -103,7 +104,8 @@ export function createLandmark(position) {
   mast(metal, 177, 183, 3.1, 2.2);
   mast(bronze, 183, 187, 2.2, 1.3);
   mast(metal, 187, 213, 1.3, 0.27);
-  mast(beacon, 213, 215, 0.27, 0.18);
+  mast(beacon, 213, 214.65, 0.27, 0.22);
+  mast(bronze, 214.65, SPIRE_HEIGHT, 0.9, 0.9);
 
   const transform = new THREE.Matrix4();
   for (const [material, panels] of details) {
@@ -115,6 +117,6 @@ export function createLandmark(position) {
     instances.receiveShadow = true;
     model.add(instances);
   }
-  const spawnFeet = new THREE.Vector3(8.5, OBSERVATION_HEIGHT, 6.8).add(model.position);
+  const spawnFeet = new THREE.Vector3(0, SPIRE_HEIGHT, 0).add(model.position);
   return { model, solids, spawnFeet };
 }

@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { firstOnSegment } from './surfaces.js';
 import { WebRoute } from './web-route.js';
 
 export const STEP = 1 / 120;
@@ -6,6 +7,10 @@ export const TORSO_HEIGHT = 0.92;
 export const MIN_WEB_LENGTH = 1.45;
 const GRAVITY = 21;
 const MAX_SPEED = 36;
+const DIVE_GRAVITY = 48;
+const DIVE_SPEED = 56;
+const SLING_STRETCH = 8;
+const SLING_PULL_SPEED = 8;
 const MAX_REEL_SPEED = 30;
 const REEL_ACCELERATION = 110;
 const MIN_FREE_WEB_LENGTH = 0.32;
@@ -40,9 +45,10 @@ function sweepBox(start, delta, box) {
 }
 
 export class WebMotion {
-  constructor(spawn, buildings, playBounds, buildingIndex) {
+  constructor(spawn, buildings, playBounds, buildingIndex, visibilityIndex) {
     this.spawn = spawn.clone();
     this.webRoute = new WebRoute(buildings, buildingIndex);
+    this.visibilityIndex = visibilityIndex ?? this.webRoute.index;
     this.colliders = buildings.map(({ bounds }) => {
       const box = bounds.clone().expandByVector(new Vector3(0.33, 0, 0.33));
       box.min.y -= 0.65;
@@ -67,6 +73,8 @@ export class WebMotion {
     this.velocity.set(0, 0, 0);
     this.grounded = true;
     this.wallContactTime = 0;
+    this.diving = false;
+    this.speedBonus = 0;
     this.release();
   }
 
@@ -74,6 +82,7 @@ export class WebMotion {
     const length = this.position.distanceTo(point);
     if (this.anchor || !Number.isFinite(length)) return false;
     this.anchor = point.clone();
+    this.diving = false;
     this.length = Math.max(MIN_WEB_LENGTH, length);
     this.taut = false;
     return true;
@@ -81,10 +90,47 @@ export class WebMotion {
 
   release() {
     this.anchor = null;
+    this.slingshot = null;
     this.webRoute.clear();
     this.length = 0;
     this.reelSpeed = 0;
     this.taut = false;
+  }
+
+  attachSecond(point) {
+    if (!this.anchor || this.slingshot ||
+        Math.hypot(point.x - this.anchor.x, point.z - this.anchor.z) < 8) return 'separation';
+    if (firstOnSegment(this.position, this.anchor, this.visibilityIndex) ||
+        firstOnSegment(this.position, point, this.visibilityIndex)) return 'blocked';
+    const direction = this.anchor.clone().lerp(point, 0.5).sub(this.position).setY(0);
+    if (direction.lengthSq() < 4) return 'separation';
+    this.slingshot = {
+      anchor: point.clone(),
+      origin: this.position.clone(),
+      direction: direction.normalize(),
+      firstLimit: this.position.distanceTo(this.anchor) + SLING_STRETCH,
+      secondLimit: this.position.distanceTo(point) + SLING_STRETCH,
+      charge: 0,
+    };
+    this.webRoute.clear();
+    return 'attached';
+  }
+
+  clearSecond() {
+    this.slingshot = null;
+    this.length = Math.max(MIN_WEB_LENGTH, this.position.distanceTo(this.anchor));
+    this.taut = false;
+  }
+
+  launchSlingshot() {
+    const sling = this.slingshot;
+    if (!sling || sling.charge < 0.12) return false;
+    const launchSpeed = 18 + sling.charge * 36;
+    this.velocity.multiplyScalar(0.25).addScaledVector(sling.direction, launchSpeed);
+    this.velocity.y = Math.max(6, this.velocity.y + 9);
+    this.speedBonus = Math.max(0, this.velocity.length() - MAX_SPEED);
+    this.grounded = false;
+    return true;
   }
 
   jump() {
@@ -113,47 +159,70 @@ export class WebMotion {
     return this.webRoute.fixedLength + position.distanceTo(this.webPivot);
   }
 
-  step(dt, move, reel) {
+  constrainWeb(pivot, length, shorteningSpeed) {
+    this.radial.subVectors(this.target, pivot);
+    const distance = this.radial.length();
+    if (distance < length || distance === 0) return false;
+    this.radial.divideScalar(distance);
+    this.target.copy(pivot).addScaledVector(this.radial, length);
+    const excess = Math.max(0, this.velocity.dot(this.radial) + shorteningSpeed);
+    this.velocity.addScaledVector(this.radial, -excess);
+    return true;
+  }
+
+  step(dt, move, reel, { dive = false, charge = false } = {}) {
     this.previousPosition.copy(this.position);
     this.wallContactTime -= dt;
-    if (this.grounded) {
+    const sling = this.slingshot;
+    this.diving = dive && !this.grounded && !this.anchor;
+    this.speedBonus = this.diving ? Math.max(this.speedBonus, DIVE_SPEED - MAX_SPEED) :
+      Math.max(0, this.speedBonus - 12 * dt);
+    if (sling && charge) {
+      const pull = -SLING_PULL_SPEED * Math.min(1, (1 - sling.charge) * 6);
+      const response = 1 - Math.exp(-9 * dt);
+      this.velocity.x += (sling.direction.x * pull - this.velocity.x) * response;
+      this.velocity.z += (sling.direction.z * pull - this.velocity.z) * response;
+    } else if (this.grounded) {
       const response = 1 - Math.exp(-(move.lengthSq() ? 7 : 10) * dt);
       this.velocity.x += (move.x * 7 - this.velocity.x) * response;
       this.velocity.z += (move.z * 7 - this.velocity.z) * response;
     } else {
       this.steering.copy(move);
-      if (this.anchor && this.taut) {
+      if (this.anchor && this.taut && !sling) {
         this.radial.subVectors(this.position, this.webPivot).normalize();
         this.steering.addScaledVector(this.radial, -this.steering.dot(this.radial));
       }
       this.velocity.addScaledVector(this.steering, (this.anchor ? 14 : 7.5) * dt);
     }
-    this.velocity.y -= GRAVITY * dt;
-    this.velocity.clampLength(0, MAX_SPEED);
+    this.velocity.y -= (this.diving ? DIVE_GRAVITY : GRAVITY) * dt;
+    this.velocity.clampLength(0, MAX_SPEED + this.speedBonus);
     this.target.copy(this.position).addScaledVector(this.velocity, dt);
 
-    if (this.anchor) {
+    if (sling) {
+      this.reelSpeed = 0;
+      this.constrainWeb(this.anchor, sling.firstLimit, 0);
+      this.constrainWeb(sling.anchor, sling.secondLimit, 0);
+    } else if (this.anchor) {
       // Ramp the shortening rate so that reeling feeds inward speed smoothly.
       this.reelSpeed = reel ? Math.min(this.reelSpeed + REEL_ACCELERATION * dt, MAX_REEL_SPEED) : 0;
       const previousLength = this.length;
       const fixed = this.webRoute.fixedLength;
       this.length = Math.max(MIN_WEB_LENGTH, fixed + MIN_FREE_WEB_LENGTH, this.length - this.reelSpeed * dt);
-      const shortened = previousLength - this.length;
-      const freeLength = this.length - fixed;
-      this.radial.subVectors(this.target, this.webPivot);
-      const distance = this.radial.length();
-      this.taut = distance >= freeLength;
-      if (this.taut) {
-        this.radial.divideScalar(distance);
-        this.target.copy(this.webPivot).addScaledVector(this.radial, freeLength);
-        // With an unchanged length, the tangent and inward velocity are preserved.
-        const excess = Math.max(0, this.velocity.dot(this.radial) + shortened / dt);
-        this.velocity.addScaledVector(this.radial, -excess);
-      }
+      this.taut = this.constrainWeb(this.webPivot, this.length - fixed, (previousLength - this.length) / dt);
     }
 
     this.sweep(this.delta.subVectors(this.target, this.position));
-    if (this.anchor) {
+    if (this.grounded) {
+      this.diving = false;
+      this.speedBonus = 0;
+    }
+    if (sling) {
+      const stretch = this.delta.subVectors(sling.origin, this.position).dot(sling.direction);
+      sling.charge = Math.max(0, Math.min(1, stretch / SLING_STRETCH));
+      if (firstOnSegment(this.position, this.anchor, this.visibilityIndex) ||
+          firstOnSegment(this.position, sling.anchor, this.visibilityIndex)) this.clearSecond();
+    }
+    if (this.anchor && !this.slingshot) {
       // Resolve building contact first, then route around any newly crossed edges.
       this.webRoute.update(this.anchor, this.position, dt);
       const distance = this.webDistance(this.position);

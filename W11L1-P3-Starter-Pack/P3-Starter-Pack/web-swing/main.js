@@ -99,7 +99,7 @@ const buildingIndex = new SurfaceIndex(buildings);
 const targetIndex = new SurfaceIndex(surfaces);
 camera.far = viewDistance;
 camera.updateProjectionMatrix();
-const motion = new WebMotion(spawn, buildings, playBounds, buildingIndex);
+const motion = new WebMotion(spawn, buildings, playBounds, buildingIndex, targetIndex);
 const renderPosition = new THREE.Vector3();
 const avatar = new THREE.Group();
 avatar.rotation.order = 'YXZ';
@@ -109,6 +109,7 @@ character.obj.position.y = -TORSO_HEIGHT;
 character.obj.traverse((node) => { if (node.isMesh) node.castShadow = false; });
 const animation = new Animator(character.obj, character.clips);
 const rightArm = character.obj.getObjectByName('arm-right');
+const leftArm = character.obj.getObjectByName('arm-left');
 const hand = new THREE.Vector3();
 const wristOffset = new THREE.Vector3(0, -0.13, 0);
 const armDown = new THREE.Vector3(0, -1, 0);
@@ -142,6 +143,12 @@ scene.add(rope);
 const endpoint = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8),
   new THREE.MeshBasicMaterial({ color: '#dcfff5' }));
 scene.add(endpoint);
+const secondMaterial = new THREE.MeshBasicMaterial({ color: '#ffe6bc' });
+const secondRope = new THREE.Mesh(segmentGeometry, secondMaterial);
+const secondEndpoint = new THREE.Mesh(endpoint.geometry, secondMaterial);
+scene.add(secondRope, secondEndpoint);
+const secondWebBase = new THREE.Color('#ffe6bc');
+const secondWebCharged = new THREE.Color('#ffc05e');
 const up = new THREE.Vector3(0, 1, 0);
 const lastRopePoint = new THREE.Vector3();
 const nextRopePoint = new THREE.Vector3();
@@ -149,7 +156,28 @@ const ropeDelta = new THREE.Vector3();
 const RELEASE_FLASH = 0.28;
 let flashTime = 0;
 let webAge = 0;
+
+function drawSegment(piece, from, to) {
+  ropeDelta.subVectors(to, from);
+  piece.position.copy(from).addScaledVector(ropeDelta, 0.5);
+  piece.scale.y = ropeDelta.length();
+  piece.quaternion.setFromUnitVectors(up, ropeDelta.normalize());
+}
+
+function drawSecondWeb() {
+  const sling = motion.slingshot;
+  secondRope.visible = secondEndpoint.visible = Boolean(sling);
+  if (!sling) return;
+  hand.copy(wristOffset);
+  if (leftArm) leftArm.localToWorld(hand);
+  else hand.copy(renderPosition);
+  drawSegment(secondRope, hand, sling.anchor);
+  secondEndpoint.position.copy(sling.anchor);
+  secondMaterial.color.copy(secondWebBase).lerp(secondWebCharged, sling.charge);
+}
+
 function drawWeb(dt, reeling) {
+  drawSecondWeb();
   rope.visible = motion.anchor !== null;
   if (!motion.anchor) {
     flashTime -= dt;
@@ -167,7 +195,7 @@ function drawWeb(dt, reeling) {
   else hand.copy(motion.position);
   const { bends } = motion.webRoute;
   const pivot = motion.webPivot;
-  const canSag = !bends.length || bends.at(-1).axis === 'y';
+  const canSag = !motion.slingshot && (!bends.length || bends.at(-1).axis === 'y');
   const slack = canSag ? Math.min(2, hand.distanceTo(pivot) * 0.24,
     Math.max(0, motion.length - motion.webDistance(renderPosition)) * 0.25) : 0;
   const fired = 1 - (1 - Math.min(webAge / 0.09, 1)) ** 2;
@@ -186,10 +214,7 @@ function drawWeb(dt, reeling) {
       const index = bends.length - 2 - (i - segmentCount);
       nextRopePoint.copy(bends[index]?.point ?? motion.anchor);
     }
-    ropeDelta.subVectors(nextRopePoint, lastRopePoint);
-    piece.position.copy(lastRopePoint).addScaledVector(ropeDelta, 0.5);
-    piece.scale.y = ropeDelta.length();
-    piece.quaternion.setFromUnitVectors(up, ropeDelta.normalize());
+    drawSegment(piece, lastRopePoint, nextRopePoint);
     guideDistance += piece.scale.y;
     guidePoints.setXYZ(i + 1, nextRopePoint.x, nextRopePoint.y, nextRopePoint.z);
     guideDistances.setX(i + 1, guideDistance);
@@ -199,7 +224,7 @@ function drawWeb(dt, reeling) {
   guidePoints.needsUpdate = guideDistances.needsUpdate = true;
 }
 
-const defaults = { yaw: -2.895, pitch: 0.51, distance: 11.5 };
+const defaults = { yaw: -2.975, pitch: 0.509, distance: 11.5 };
 const orbit = { ...defaults };
 const AIM_HEIGHT_ABOVE_TORSO = 0.72;
 const CAMERA_MIN_HEIGHT = 0.30;
@@ -235,7 +260,8 @@ function updateCamera(dt, snap = false) {
     THREE.MathUtils.lerp(cameraDistance, room, 1 - Math.exp(-6 * dt)));
   camera.position.copy(cameraPivot).addScaledVector(lookDirection, -cameraDistance);
   camera.lookAt(cameraLookAt.copy(camera.position).add(lookDirection));
-  const fov = THREE.MathUtils.lerp(camera.fov, BASE_FOV + Math.min(speed * 0.3, 9), blend);
+  const lookFov = BASE_FOV + Math.min(speed * 0.3, 9) + (motion.diving ? 11 : 0);
+  const fov = THREE.MathUtils.lerp(camera.fov, lookFov, blend);
   if (fov !== camera.fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -258,7 +284,7 @@ const aimMessages = {
   blocked: '장애물에 가려 연결할 수 없습니다.',
 };
 const nextAimMessages = {
-  surface: '다음 연결 가능 · E를 놓고 다시 누르기',
+  surface: 'Q · 두 번째 줄 / E를 놓고 다시 눌러 이어 걸기',
   blocked: '다음 부착점이 가려져 있습니다.',
 };
 function showNotice(message, duration = 0.95) {
@@ -287,14 +313,39 @@ function fireWeb() {
   }
 }
 
+function toggleSecondWeb() {
+  if (motion.slingshot) {
+    motion.clearSecond();
+    showNotice('두 번째 줄 해제');
+    return;
+  }
+  if (!motion.anchor) {
+    showNotice('E를 유지한 채 Q로 두 번째 줄을 거세요.');
+    return;
+  }
+  const aim = aimAtCenter();
+  if (aim?.kind !== 'surface') {
+    showNotice(aim?.kind === 'blocked' ? '두 번째 지점이 가려져 있습니다.' : '다른 표면을 조준하세요.');
+    return;
+  }
+  const result = motion.attachSecond(aim.point);
+  if (result !== 'attached') {
+    showNotice(result === 'blocked' ? '두 줄의 경로가 열려 있어야 합니다.' : '더 떨어진 부착점을 조준하세요.');
+    return;
+  }
+  noticeTime = 0;
+  sound.play('throw');
+}
+
 function releaseWeb() {
   if (!motion.anchor) return;
   if (webAge < 0.18) {
     endpoint.position.copy(motion.anchor);
     flashTime = RELEASE_FLASH;
   }
+  const launched = motion.launchSlingshot();
   motion.release();
-  showNotice('E를 놓아 해제 · 다시 걸려면 E를 누른 채 유지', 1.4);
+  showNotice(launched ? '슬링샷 발사 · E로 다시 연결' : 'E를 놓아 해제 · 다시 걸려면 E를 누른 채 유지', 1.4);
 }
 
 canvas.addEventListener('wheel', (event) => {
@@ -303,6 +354,7 @@ canvas.addEventListener('wheel', (event) => {
 function handleAction(key) {
   if (key === 'Escape' && document.pointerLockElement === canvas) document.exitPointerLock();
   if (key === 'Space' && motion.jump() === 'wall-kick') wallKickTime = 0.28;
+  if (key === 'KeyQ') toggleSecondWeb();
   if (key === 'KeyM') {
     sound.toggleMute();
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
@@ -325,6 +377,14 @@ function updateInput() {
     .addScaledVector(right, Number(keys.has('KeyD')) - Number(keys.has('KeyA'))).normalize();
 }
 
+function aimArm(arm, target) {
+  if (!arm) return;
+  armDirection.copy(target);
+  arm.parent.worldToLocal(armDirection).sub(arm.position).normalize();
+  armAim.setFromUnitVectors(armDown, armDirection);
+  arm.quaternion.slerp(armAim, 0.9);
+}
+
 function updateAvatar(dt) {
   avatar.position.copy(renderPosition);
   heading.copy(motion.velocity).setY(0);
@@ -333,10 +393,11 @@ function updateAvatar(dt) {
     tetherDirection.subVectors(motion.webPivot, renderPosition).normalize();
     heading.addScaledVector(tetherDirection, Math.max(0, 2 - speed)).setY(0);
   }
+  if (motion.slingshot) heading.copy(motion.slingshot.direction);
   if (heading.lengthSq() > 0.2) avatar.rotation.y = turnToward(avatar.rotation.y, headingOf(heading), 8, dt);
   const blend = 1 - Math.exp(-9 * dt);
   const fallLean = THREE.MathUtils.clamp(-motion.velocity.y * 0.021, -0.34, 0.55);
-  const lean = motion.grounded ? 0 : fallLean;
+  const lean = motion.diving ? 1 : (motion.grounded ? 0 : fallLean);
   const side = tetherDirection.x * Math.cos(avatar.rotation.y) - tetherDirection.z * Math.sin(avatar.rotation.y);
   const bank = motion.anchor && motion.taut && !motion.grounded ? side * 0.42 : 0;
   avatar.rotation.x = THREE.MathUtils.lerp(avatar.rotation.x, lean, blend);
@@ -347,12 +408,8 @@ function updateAvatar(dt) {
   else if (motion.anchor) clip = 'holding-right-shoot';
   animation.play(clip);
   animation.update(dt);
-  if (rightArm && motion.anchor) {
-    armDirection.copy(motion.webPivot);
-    rightArm.parent.worldToLocal(armDirection).sub(rightArm.position).normalize();
-    armAim.setFromUnitVectors(armDown, armDirection);
-    rightArm.quaternion.slerp(armAim, 0.9);
-  }
+  if (motion.anchor) aimArm(rightArm, motion.webPivot);
+  if (motion.slingshot) aimArm(leftArm, motion.slingshot.anchor);
 }
 
 function showHUD(reeling) {
@@ -362,14 +419,20 @@ function showHUD(reeling) {
   aimLabel.dataset.aim = aimKind;
   let active = motion.grounded ? 'grounded' : 'flight';
   let message = motion.grounded ? '이동 · Space로 점프' : '자유 비행';
-  if (motion.anchor) {
+  if (motion.diving) {
+    active = 'dive';
+    message = '급강하 중';
+  } else if (motion.anchor) {
     active = reeling ? 'reeling' : 'swing';
     if (reeling) message = '줄 감는 중';
     else message = motion.taut ? '스윙 · 줄이 팽팽함' : '스윙 · 줄이 느슨함';
   }
   if (wallKickTime > 0) message = '벽 킥';
   else if (motion.canWallKick) message = '벽 접촉 · Space 벽 킥';
-  if (motion.anchor) {
+  if (motion.slingshot) {
+    active = 'slingshot';
+    message = `슬링샷 · ${Math.round(motion.slingshot.charge * 100)}%`;
+  } else if (motion.anchor) {
     message += ` · ${motion.length.toFixed(1)} m`;
     if (motion.webRoute.bends.length) message += ' · 모서리에 걸림';
   }
@@ -377,6 +440,8 @@ function showHUD(reeling) {
   if (status.textContent !== message) status.textContent = message;
   let hint = aimMessages[aim?.kind] ?? '줄을 걸 표면을 조준하세요.';
   if (motion.anchor) hint = nextAimMessages[aimKind] ?? '다음 줄을 걸 표면을 조준하세요.';
+  if (motion.diving && aimKind === 'surface') hint = 'E · 급강하에서 스윙으로 전환';
+  if (motion.slingshot) hint = 'S로 당기기 · E를 놓아 발사 · Q로 취소';
   if (noticeTime > 0) hint = shotNotice;
   if (!document.hasFocus()) hint = motion.anchor ? '연결 유지 · 화면을 클릭해 조작 계속' : '화면을 클릭한 뒤 E를 누른 채 유지';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
@@ -447,9 +512,10 @@ renderer.setAnimationLoop((time) => {
   wallKickTime -= dt;
   updateInput();
   const reeling = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const abilities = { dive: keys.has('KeyF'), charge: keys.has('KeyS') };
   const wasGrounded = motion.grounded;
   while (accumulator + 1e-10 >= STEP) {
-    motion.step(STEP, move, reeling);
+    motion.step(STEP, move, reeling, abilities);
     accumulator -= STEP;
   }
   renderPosition.lerpVectors(motion.previousPosition, motion.position, Math.max(0, accumulator / STEP));
