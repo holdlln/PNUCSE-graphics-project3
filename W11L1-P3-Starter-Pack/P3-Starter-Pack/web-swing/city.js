@@ -7,6 +7,7 @@ import { createArchitecture } from './architecture.js';
 import { createSunsetSky, DUSK_HAZE, SUNSET_DIRECTION } from './sunset.js';
 import { createWaterfront } from './waterfront.js';
 import { meshSurface } from './surfaces.js';
+import { decorateRoof } from './rooftop.js';
 import { BODY_RADIUS, TORSO_HEIGHT } from './motion.js';
 
 const BATCH_SIZE = 96;
@@ -49,7 +50,7 @@ export async function loadCity(scene, renderer) {
   const centerX = (min.x + max.x) / 2, centerZ = (min.z + max.z) / 2;
   const citySpan = Math.max(width, depth);
   scene.background = new THREE.Color(DUSK_HAZE);
-  scene.fog = new THREE.FogExp2('#ad806c', 1 / (citySpan * 0.79));
+  scene.fog = new THREE.FogExp2('#b9735f', 1 / (citySpan * 0.82));
   scene.add(createSunsetSky());
 
   const hdr = await new RGBELoader().loadAsync('../assets/hdri/venice_sunset_1k.hdr');
@@ -59,8 +60,8 @@ export async function loadCity(scene, renderer) {
   hdr.dispose();
   pmrem.dispose();
 
-  const sun = new THREE.DirectionalLight('#ffc28a', 2.5);
-  const twilight = new THREE.HemisphereLight('#e3cbb6', '#79717d', 0.84);
+  const sun = new THREE.DirectionalLight('#ffb36e', 2.9);
+  const twilight = new THREE.HemisphereLight('#e2b2c0', '#5a4d68', 1.15);
   sun.target.position.set(centerX, 0, centerZ);
   sun.position.copy(sun.target.position).addScaledVector(SUNSET_DIRECTION, citySpan);
   sun.castShadow = true;
@@ -75,7 +76,7 @@ export async function loadCity(scene, renderer) {
   scene.add(sun, sun.target, twilight);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
-    new THREE.MeshStandardMaterial({ color: '#888b75', roughness: 1 }));
+    new THREE.MeshStandardMaterial({ color: '#6f6b70', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(centerX, -0.02, centerZ);
   ground.receiveShadow = true;
@@ -84,7 +85,7 @@ export async function loadCity(scene, renderer) {
   const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
   const waterfront = createWaterfront(scene, CITY_BOUNDS, AVENUE_X);
   const pavement = new THREE.MeshStandardMaterial({
-    color: '#b2b4b3', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: '#a29d9f', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const batches = new Map();
   const pavementGeometry = new THREE.PlaneGeometry(1, 1);
@@ -122,7 +123,17 @@ export async function loadCity(scene, renderer) {
       obj.scale.set(quarterTurn ? depth : width, desc.height, quarterTurn ? width : depth);
     }
     const surface = meshSurface(obj, obj.name);
-    if (design) surface.collisionBounds = design.sections.map(box => box.clone().applyMatrix4(obj.matrixWorld));
+    if (design) {
+      surface.collisionBounds = design.sections.map(box => box.clone().applyMatrix4(obj.matrixWorld));
+      const roof = surface.collisionBounds.reduce((top, box) => (box.max.y > top.max.y ? box : top));
+      const seed = (Math.imul(Math.round(desc.pos[0]) + 911, 73856093) ^ Math.imul(Math.round(desc.pos[2]) + 157, 19349663)) >>> 0;
+      const { objects, solids } = decorateRoof(roof, desc.height > 60, seed);
+      for (const prop of objects) {
+        prop.updateMatrixWorld(true);
+        queueInstances(batches, prop, true);
+      }
+      surface.collisionBounds.push(...solids);
+    }
     if (desc.height || desc.scenery) queueInstances(batches, obj, true, desc.paint);
     return { desc, surface };
   }));

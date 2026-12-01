@@ -1,10 +1,11 @@
 import { BoxGeometry, CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const ATLAS_WIDTH = 256;
-const ATLAS_HEIGHT = 512;
-const FACADE_TOP = 16;
-const FACADE_HEIGHT = 482;
+const ATLAS_WIDTH = 512;
+const ATLAS_HEIGHT = 1024;
+const FACADE_TOP = 32;
+const FACADE_HEIGHT = 964;
+const SCALE = ATLAS_WIDTH / 256;
 
 const designs = {
   terrace: {
@@ -72,61 +73,124 @@ function createFacadeLayer() {
   return image.getContext('2d');
 }
 
-function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, window, brickwork }, seed) {
+function random(seed) {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state = Math.imul(state ^ (state >>> 15), 2246822507) ^ Math.imul(state ^ (state >>> 13), 3266489909);
+    return ((state ^= state >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+// Window light colours: mostly warm tungsten, some cool office panels and a few neon-ish signs.
+const lampColors = ['#ffd393', '#ffc477', '#ffe4b8', '#ffd393', '#cfe1ff', '#ffb38a'];
+const awningColors = ['#b8324a', '#2c6e78', '#3a5d3a', '#7a3d6e', '#c4782d', '#284a8a'];
+
+function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, window, brickwork, roughness }, seed) {
   const paint = createFacadeLayer();
   const glow = createFacadeLayer();
+  // Green = roughness and blue = metalness, so glass reflects the sunset environment.
+  const surface = createFacadeLayer();
+  const rand = random(seed * 7919 + 17);
   const gradient = paint.createLinearGradient(0, 0, 0, ATLAS_HEIGHT);
   gradient.addColorStop(0, trim);
-  gradient.addColorStop(0.56, wall);
+  gradient.addColorStop(0.4, wall);
   gradient.addColorStop(1, wall);
   paint.fillStyle = gradient;
   paint.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
-  paint.fillStyle = roof;
-  paint.fillRect(0, 0, ATLAS_WIDTH, 12);
+  // Weathering streaks and a darker base.
+  for (let i = 0; i < 70; i++) {
+    paint.fillStyle = `rgba(40, 28, 32, ${0.03 + rand() * 0.05})`;
+    paint.fillRect(rand() * ATLAS_WIDTH, FACADE_TOP, 1 + rand() * 4 * SCALE, rand() * FACADE_HEIGHT);
+  }
+  const grime = paint.createLinearGradient(0, ATLAS_HEIGHT * 0.7, 0, ATLAS_HEIGHT);
+  grime.addColorStop(0, 'rgba(30, 20, 28, 0)');
+  grime.addColorStop(1, 'rgba(30, 20, 28, 0.28)');
+  paint.fillStyle = grime;
+  paint.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
   if (brickwork) {
     paint.fillStyle = 'rgba(88, 54, 42, 0.24)';
-    for (let row = 0; row < 80; row++) {
+    for (let row = 0; row < 160; row++) {
       const y = FACADE_TOP + row * 6;
-      paint.fillRect(0, y, ATLAS_WIDTH, 0.65);
-      for (let x = (row % 2) * 8; x < ATLAS_WIDTH; x += 16) paint.fillRect(x, y, 0.65, 6);
+      paint.fillRect(0, y, ATLAS_WIDTH, 0.8);
+      for (let x = (row % 2) * 8; x < ATLAS_WIDTH; x += 16) paint.fillRect(x, y, 0.8, 6);
     }
   }
+  // Corner pilasters frame each face.
+  const pilaster = 6 * SCALE;
+  paint.fillStyle = trim;
+  paint.globalAlpha = 0.55;
+  paint.fillRect(0, FACADE_TOP, pilaster, FACADE_HEIGHT);
+  paint.fillRect(ATLAS_WIDTH - pilaster, FACADE_TOP, pilaster, FACADE_HEIGHT);
+  paint.globalAlpha = 1;
+  // Roof membrane with a lighter parapet edge.
+  paint.fillStyle = roof;
+  paint.fillRect(0, 0, ATLAS_WIDTH, FACADE_TOP);
+  paint.fillStyle = 'rgba(20, 14, 20, 0.35)';
+  for (let i = 0; i < 40; i++) paint.fillRect(rand() * ATLAS_WIDTH, rand() * FACADE_TOP, 6 + rand() * 30, 1 + rand() * 3);
   glow.fillStyle = '#000000';
   glow.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
+  surface.fillStyle = `rgb(0, ${Math.round(150 + roughness * 105)}, 0)`;
+  surface.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
 
   const storey = FACADE_HEIGHT / floors;
-  const bayWidth = (ATLAS_WIDTH - 20) / bays;
+  const margin = 10 * SCALE;
+  const bayWidth = (ATLAS_WIDTH - 2 * margin) / bays;
   const [windowWidth, windowHeight, mullionWidth = 0.8] = window;
-  const width = bayWidth * windowWidth;
-  const height = storey * windowHeight;
+  const awning = awningColors[seed % awningColors.length];
   for (let floor = 0; floor < floors; floor++) {
     const y = FACADE_TOP + floor * storey;
-    const top = y + (storey - height) / 2;
+    const street = floor === floors - 1;
+    const width = bayWidth * (street ? 0.92 : windowWidth);
+    const height = storey * (street ? 0.8 : windowHeight);
+    const top = y + (storey - height) / 2 + (street ? storey * 0.08 : 0);
+    // Floor band between storeys.
+    paint.fillStyle = 'rgba(30, 22, 30, 0.1)';
+    paint.fillRect(0, y, ATLAS_WIDTH, Math.max(1.5, storey * 0.05));
     const skyReflection = paint.createLinearGradient(0, top, 0, top + height);
-    skyReflection.addColorStop(0, reflection);
-    skyReflection.addColorStop(0.42, glass);
+    skyReflection.addColorStop(0, '#f0b08a');
+    skyReflection.addColorStop(0.25, reflection);
+    skyReflection.addColorStop(0.6, glass);
     skyReflection.addColorStop(1, glass);
     for (let bay = 0; bay < bays; bay++) {
-      const x = 10 + (bay + 0.5) * bayWidth - width / 2;
-      const lit = (floor * 13 + bay * 7 + seed) % 23 < 3;
-      paint.fillStyle = glass;
+      const x = margin + (bay + 0.5) * bayWidth - width / 2;
+      const lit = street ? rand() < 0.75 : rand() < 0.13;
+      const lamp = lampColors[Math.floor(rand() * lampColors.length)];
+      paint.fillStyle = 'rgba(40, 32, 40, 0.55)';
+      paint.fillRect(x - SCALE, top - SCALE, width + 2 * SCALE, height + 2 * SCALE);
+      paint.fillStyle = lit ? lamp : skyReflection;
       paint.fillRect(x, top, width, height);
-      paint.fillStyle = lit ? '#d1baa0' : skyReflection;
-      paint.fillRect(x + 1, top + 1, width - 2, height - 2);
-      paint.fillStyle = trim;
-      paint.fillRect(x + (width - mullionWidth) / 2, top + 1, mullionWidth, height - 2);
+      surface.fillStyle = lit ? 'rgb(0, 140, 40)' : 'rgb(0, 45, 95)';
+      surface.fillRect(x, top, width, height);
       if (lit) {
-        glow.fillStyle = '#e6bd90';
-        glow.fillRect(x + 1, top + 1, width - 2, height - 2);
+        glow.fillStyle = lamp;
+        // Some lit rooms have blinds half drawn.
+        const blinds = !street && rand() < 0.35 ? height * (0.3 + rand() * 0.4) : 0;
+        glow.fillRect(x, top + blinds, width, height - blinds);
+        if (blinds) {
+          paint.fillStyle = 'rgba(70, 50, 40, 0.75)';
+          paint.fillRect(x, top, width, blinds);
+        }
       }
+      paint.fillStyle = trim;
+      paint.fillRect(x + (width - mullionWidth * SCALE) / 2, top, mullionWidth * SCALE, height);
+      // Sill
+      paint.fillStyle = 'rgba(255, 245, 230, 0.35)';
+      paint.fillRect(x - SCALE, top + height + SCALE, width + 2 * SCALE, 1.5 * SCALE);
+    }
+    if (street) {
+      paint.fillStyle = awning;
+      paint.fillRect(0, y + storey * 0.02, ATLAS_WIDTH, storey * 0.1);
+      glow.fillStyle = '#3a1a10';
+      glow.fillRect(0, y + storey * 0.02, ATLAS_WIDTH, storey * 0.1);
     }
   }
 
   const map = new CanvasTexture(paint.canvas);
   const emissiveMap = new CanvasTexture(glow.canvas);
+  const surfaceMap = new CanvasTexture(surface.canvas);
   map.colorSpace = emissiveMap.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  return { map, emissiveMap };
+  map.anisotropy = emissiveMap.anisotropy = 8;
+  return { map, emissiveMap, roughnessMap: surfaceMap, metalnessMap: surfaceMap };
 }
 
 export function createArchitecture() {
@@ -149,7 +213,7 @@ export function createArchitecture() {
     });
     const facade = new MeshStandardMaterial({
       ...paintFacades(design, index * 3),
-      emissive: '#ffe2bd', emissiveIntensity: 0.16, roughness: design.roughness,
+      emissive: '#ffffff', emissiveIntensity: 0.85, roughness: 1, metalness: 1, envMapIntensity: 1.3,
     });
     models.set(name, {
       mesh: new Mesh(mergeGeometries(tiers), facade),

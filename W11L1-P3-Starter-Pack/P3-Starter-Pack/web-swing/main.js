@@ -481,7 +481,6 @@ function reset() {
 
 reset();
 ready = true;
-document.body.dataset.ready = 'true';
 cursor.hidden = false;
 if (keys.has('KeyE')) fireWeb();
 
