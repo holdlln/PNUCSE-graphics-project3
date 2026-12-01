@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-swing",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "8000", "--bind", "127.0.0.1", "--directory", "W11L1-P3-Starter-Pack/P3-Starter-Pack"],
+      "port": 8000
+    }
+  ]
+}

@@ -8,9 +8,9 @@
 
 ## 실행
 
-선택 트랙은 **three.js (WebGL)** 입니다. Python 3, WebGL 2를 지원하는 데스크톱 브라우저, three.js CDN에 연결할 인터넷이 필요합니다.
+선택 트랙은 **three.js (WebGL 2)** 입니다. WebGL 2를 지원하는 데스크톱 브라우저에서 [GitHub Pages로 바로 실행](https://holdlln.github.io/PNUCSE-graphics-project3/web-swing/)할 수 있습니다. 소스 코드와 변경 기록은 [GitHub 프로젝트 저장소](https://github.com/holdlln/PNUCSE-graphics-project3)에서 확인할 수 있습니다.
 
-저장소 루트에서 다음을 실행하고 [스파이더맨 - 웹스윙 시뮬레이션](http://127.0.0.1:8000/web-swing/)을 여세요. [스타터팩 데모](http://127.0.0.1:8000/web/)도 같은 서버에서 열 수 있습니다.
+로컬 실행에는 Python 3과 three.js CDN에 연결할 인터넷이 필요합니다. 저장소 루트에서 다음을 실행하고 [웹스윙 시뮬레이터](http://127.0.0.1:8000/web-swing/)를 여세요. [스타터팩 데모](http://127.0.0.1:8000/web/)도 같은 서버에서 열 수 있습니다.
 
 ```powershell
 cd W11L1-P3-Starter-Pack/P3-Starter-Pack
