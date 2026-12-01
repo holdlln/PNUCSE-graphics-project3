@@ -48,7 +48,7 @@ export async function loadCity(scene, renderer) {
   const centerX = (min.x + max.x) / 2, centerZ = (min.z + max.z) / 2;
   const citySpan = Math.max(width, depth);
   scene.background = new THREE.Color(DUSK_HAZE);
-  scene.fog = new THREE.FogExp2('#cfc1c7', 1 / (citySpan * 0.79));
+  scene.fog = new THREE.FogExp2('#d5b7a6', 1 / (citySpan * 0.79));
   scene.add(createSunsetSky());
 
   const hdr = await new RGBELoader().loadAsync('../assets/hdri/venice_sunset_1k.hdr');
@@ -58,7 +58,7 @@ export async function loadCity(scene, renderer) {
   hdr.dispose();
   pmrem.dispose();
 
-  const sun = new THREE.DirectionalLight('#ffead7', 2.55);
+  const sun = new THREE.DirectionalLight('#ffdfbf', 2.55);
   const twilight = new THREE.HemisphereLight('#f0ece6', '#858991', 1.0);
   sun.target.position.set(centerX, 0, centerZ);
   sun.position.set(centerX - citySpan * 0.5, citySpan * 0.46, centerZ + citySpan * 0.67);
