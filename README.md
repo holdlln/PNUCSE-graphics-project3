@@ -29,7 +29,7 @@ python -m http.server 8000 --bind 127.0.0.1
 | WASD, Space | 이동·공중 조향, 지면이나 옥상에서 점프, 공중에서 벽에 닿으면 벽 킥 |
 | 화면 클릭 후 마우스 이동, Esc | 시점 회전, 마우스 잠금 해제 |
 | 오른쪽 드래그, 휠, C | 잠금 없이 시점 회전, 확대·축소, 캐릭터 뒤로 카메라 복귀 |
-| R, M | 줄을 놓은 뒤 크라운 타워 첨탑으로 복귀, 게임 효과음과 선택한 배경음악 음소거 |
+| R, M | 줄을 놓은 뒤 크라운 타워 첨탑으로 복귀, 게임 효과음 음소거 |
 
 첨탑에서 **W**로 뛰어내린 뒤 **F**를 한 번 누르고, 높은 벽을 조준해 **E**로 스윙해 보세요. 고도를 확보하려면 **Shift**로 감고, 이어 타려면 **E**를 놓은 뒤 새 표면을 조준해 다시 누릅니다.
 
@@ -41,7 +41,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 대로 끝에서 교각이나 다리 케이블에 줄을 걸 수 있습니다. 다리 위에 착지하거나 맞은편 강변까지 건너갈 수 있고, 강물에 닿으면 첨탑으로 돌아옵니다.
 
-`web-swing/local-media/sunflower.mp3`가 있으면 게임 화면을 처음 클릭할 때 배경음악이 시작됩니다. 이 로컬 음원 폴더는 Git에서 제외됩니다. **Sunflower 듣기**로 공식 영상을 새 탭에서 열 수 있습니다. [Post Malone & Swae Lee의 공식 영상](https://www.youtube.com/watch?v=ApXoWvfEYVU)
+오른쪽 상단 Spotify 플레이어에서 **Sunflower**를 재생할 수 있습니다. 마우스가 게임에 잠긴 상태라면 **Esc**를 누른 뒤 플레이어를 클릭하세요. Spotify 재생과 일시정지는 플레이어에서 조작합니다. [Post Malone & Swae Lee · Sunflower](https://open.spotify.com/track/3KkXRkHbMCARz0aVfEt68P)
 
 ## 주요 코드
 

@@ -54,7 +54,6 @@ addEventListener('mousemove', (event) => {
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('keydown', (event) => {
-  if (event.target.closest?.('#music-controls')) return;
   if (isWebKey(event)) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
@@ -122,16 +121,6 @@ const heading = new THREE.Vector3();
 
 const sound = new Sound(scene);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
-
-const music = new Audio();
-music.loop = true;
-music.volume = 0.22;
-music.preload = 'none';
-music.src = new URL('./local-media/sunflower.mp3', import.meta.url).href;
-canvas.addEventListener('pointerdown', () => {
-  // The local recording is optional. A missing or blocked track does not interrupt play.
-  if (music.paused && !music.error) music.play().catch(() => {});
-});
 
 const segmentCount = 10;
 const ropeCapacity = segmentCount + MAX_WEB_BENDS;
@@ -374,7 +363,6 @@ function handleAction(key) {
   if (key === 'KeyF') motion.startDive();
   if (key === 'KeyM') {
     sound.toggleMute();
-    music.muted = sound.muted;
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
   }
   if (key === 'KeyC') {
