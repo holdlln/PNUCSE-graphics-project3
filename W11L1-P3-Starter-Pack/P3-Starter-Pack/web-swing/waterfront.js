@@ -4,6 +4,9 @@ import { SUNSET_DIRECTION } from './sunset.js';
 const RIVER_WIDTH = 192;
 const SHORE_DEPTH = 128;
 const WATER_LEVEL = -7.5;
+const DECK_HEIGHT = 8;
+const DECK_WIDTH = 18;
+const DECK_THICKNESS = 1.7;
 
 function createWater(width, centerX, nearZ, tint, fogDensity) {
   const material = new THREE.ShaderMaterial({
@@ -81,6 +84,9 @@ export function createWaterfront(scene, { min, max }, avenueX) {
   const deck = material('#4d5359');
   const paving = material('#c5aa88');
   const park = material('#636c54');
+  const anchorPaint = new THREE.MeshStandardMaterial({
+    color: '#ffcf83', emissive: '#c4782d', emissiveIntensity: 0.48, roughness: 0.7,
+  });
 
   function box(label, finish, x, y, z, w, h, d) {
     const mesh = new THREE.Mesh(block, finish);
@@ -99,32 +105,81 @@ export function createWaterfront(scene, { min, max }, avenueX) {
   surfaces.push(box('riverside-promenade', paving, centerX, -0.11, far + 5, width, 0.24, 10));
   const approachStart = near - 17;
   const approachEnd = far + 26;
-  const centerZ = (approachStart + approachEnd) / 2;
-  const deckLength = approachEnd - approachStart;
-  solids.push(box('bridge-deck', deck, avenueX, -0.85, centerZ, 18, 1.7, deckLength));
+  const deckStart = near + 24;
+  const deckEnd = far - 24;
+  const deckCenter = (deckStart + deckEnd) / 2;
+  const ramps = [
+    { startZ: approachStart, endZ: deckStart, startY: 0, slope: DECK_HEIGHT / (deckStart - approachStart) },
+    { startZ: deckEnd, endZ: approachEnd, startY: DECK_HEIGHT, slope: -DECK_HEIGHT / (approachEnd - deckEnd) },
+  ].map(ramp => ({ ...ramp, minX: avenueX - DECK_WIDTH / 2, maxX: avenueX + DECK_WIDTH / 2 }));
+  const deckY = z => DECK_HEIGHT * Math.max(0,
+    Math.min(1, (z - approachStart) / (deckStart - approachStart), (approachEnd - z) / (approachEnd - deckEnd)));
+  const bridgeDeck = box('bridge-deck', deck, avenueX, DECK_HEIGHT - DECK_THICKNESS / 2,
+    deckCenter, DECK_WIDTH, DECK_THICKNESS, deckEnd - deckStart);
+  solids.push(bridgeDeck);
+
+  function rampSegment(label, finish, ramp, x, w, h, topOffset) {
+    const length = ramp.endZ - ramp.startZ;
+    const geometry = new THREE.BoxGeometry(w, h, length);
+    const vertices = geometry.getAttribute('position');
+    for (let i = 0; i < vertices.count; i++) {
+      vertices.setY(i, vertices.getY(i) + (vertices.getZ(i) + length / 2) * ramp.slope);
+    }
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, finish);
+    mesh.name = label;
+    mesh.position.set(x, ramp.startY + topOffset - h / 2, ramp.startZ + length / 2);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  for (const ramp of ramps) {
+    surfaces.push(rampSegment('bridge-ramp', deck, ramp, avenueX, DECK_WIDTH, DECK_THICKNESS, 0));
+  }
+
   const transform = new THREE.Matrix4();
-  const laneMarks = new THREE.InstancedMesh(block, paving, Math.floor(deckLength / 7));
-  for (let i = 0; i < laneMarks.count; i++) laneMarks.setMatrixAt(i,
-    transform.makeScale(0.15, 0.014, 2.7).setPosition(avenueX, 0.008, approachStart + (i + 0.5) * 7));
+  const laneMarks = new THREE.InstancedMesh(block, paving, Math.floor((approachEnd - approachStart) / 7));
+  const rotation = new THREE.Quaternion();
+  const markPosition = new THREE.Vector3();
+  const markScale = new THREE.Vector3(0.15, 0.014, 2.7);
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  for (let i = 0; i < laneMarks.count; i++) {
+    const z = approachStart + (i + 0.5) * 7;
+    const ramp = ramps.find(ramp => ramp.startZ <= z && z <= ramp.endZ);
+    rotation.setFromAxisAngle(xAxis, -Math.atan(ramp?.slope ?? 0));
+    laneMarks.setMatrixAt(i, transform.compose(markPosition.set(avenueX, deckY(z) + 0.012, z), rotation, markScale));
+  }
   scene.add(laneMarks);
   for (const side of [-1, 1]) {
     const x = avenueX + side * 8.2;
-    solids.push(box('bridge-rail', steel, x, 0.48, centerZ, 0.46, 0.96, deckLength));
-    box('bridge-edge-marking', paving, avenueX + side * 6.4, 0.012, centerZ, 0.18, 0.024, deckLength);
+    solids.push(box('bridge-rail', steel, x, DECK_HEIGHT + 0.48, deckCenter, 0.46, 0.96, deckEnd - deckStart));
+    box('bridge-edge-marking', paving, avenueX + side * 6.4, DECK_HEIGHT + 0.012, deckCenter, 0.18, 0.024, deckEnd - deckStart);
+    for (const ramp of ramps) {
+      surfaces.push(rampSegment('bridge-approach-rail', steel, ramp, x, 0.46, 0.96, 0.96));
+      rampSegment('bridge-edge-marking', paving, ramp, avenueX + side * 6.4, 0.18, 0.024, 0.024);
+    }
   }
-  const piers = [near + 43, far - 43];
-  for (const z of piers) {
+  const piers = [near + 68, far - 68];
+  for (const [index, z] of piers.entries()) {
+    const face = index === 0 ? -1 : 1;
     for (const side of [-1, 1]) {
       const x = avenueX + side * 10.3;
-      solids.push(box('bridge-pier-base', stone, x, -4.2, z, 5.8, 12, 7.1));
-      solids.push(box('bridge-tower', steel, x, 16.5, z, 3.1, 35, 4.6));
-      box('bridge-tower-cap', paving, x, 34.15, z, 3.4, 0.3, 4.8);
+      solids.push(box('bridge-pier-base', stone, x, -4.2 + DECK_HEIGHT / 2, z, 5.8, 12 + DECK_HEIGHT, 7.1));
+      solids.push(box('bridge-tower', steel, x, DECK_HEIGHT + 16.5, z, 3.1, 35, 4.6));
+      box('bridge-tower-cap', paving, x, DECK_HEIGHT + 34.15, z, 3.4, 0.3, 4.8);
+      surfaces.push(box('bridge-anchor', anchorPaint, x, DECK_HEIGHT + 10, z + face * 2.47, 2.8, 3.6, 0.3));
+      for (const offset of [24, 27]) {
+        const stripe = box('bridge-launch-mark', anchorPaint, avenueX + side * 0.78, DECK_HEIGHT + 0.025,
+          z + face * offset, 0.2, 0.025, 2.4);
+        stripe.rotation.y = face * side * Math.PI / 3;
+      }
     }
-    solids.push(box('bridge-crossbeam', steel, avenueX, 27.4, z, 20.6, 2.2, 4.1));
-    solids.push(box('bridge-crossbeam', steel, avenueX, 32.3, z, 20.6, 1.3, 3.5));
+    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + 27.4, z, 20.6, 2.2, 4.1));
+    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + 32.3, z, 20.6, 1.3, 3.5));
   }
 
-  const spans = [[near - 19, 2.1], [piers[0], 33], [piers[1], 33], [far + 19, 2.1]];
+  const spans = [[approachStart, 2.1], [piers[0], DECK_HEIGHT + 33], [piers[1], DECK_HEIGHT + 33], [approachEnd, 2.1]];
   const posts = [];
   for (const side of [-1, 1]) {
     const x = avenueX + side * 7.5;
@@ -143,8 +198,10 @@ export function createWaterfront(scene, { min, max }, avenueX) {
     }
   }
   const hangers = new THREE.InstancedMesh(block, steel, posts.length);
-  posts.forEach(({ x, y, z }, i) => hangers.setMatrixAt(i,
-    transform.makeScale(0.12, y - 0.8, 0.12).setPosition(x, (y + 0.8) / 2, z)));
+  posts.forEach(({ x, y, z }, i) => {
+    const bottom = deckY(z) + 0.8;
+    hangers.setMatrixAt(i, transform.makeScale(0.12, y - bottom, 0.12).setPosition(x, (y + bottom) / 2, z));
+  });
   scene.add(hangers);
 
   const props = [];
@@ -160,6 +217,6 @@ export function createWaterfront(scene, { min, max }, avenueX) {
         scale: 1.4, paint: '#a9aa7a', scenery: true });
     }
   }
-  return { river: { near, far, end, level: WATER_LEVEL }, props, solids, surfaces,
+  return { river: { near, far, end, level: WATER_LEVEL }, props, solids, surfaces, ramps, bridgeDeck,
     update: elapsed => { water.material.uniforms.time.value += elapsed; } };
 }

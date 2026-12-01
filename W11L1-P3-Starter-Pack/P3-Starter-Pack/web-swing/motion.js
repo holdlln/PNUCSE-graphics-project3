@@ -4,6 +4,7 @@ import { WebRoute } from './web-route.js';
 
 export const STEP = 1 / 120;
 export const TORSO_HEIGHT = 0.92;
+export const BODY_RADIUS = 0.33;
 export const MIN_WEB_LENGTH = 1.45;
 const GRAVITY = 21;
 const MAX_SPEED = 36;
@@ -44,12 +45,29 @@ function sweepBox(start, delta, box) {
   return { time: enter, axis, sign: -Math.sign(delta[axis]), wall: axis !== 'y' };
 }
 
+function rampHeight(ramp, z) {
+  return TORSO_HEIGHT + ramp.startY + (z - ramp.startZ) * ramp.slope;
+}
+
+function rampContains(ramp, x, z) {
+  return x >= ramp.minX && x <= ramp.maxX && z >= ramp.startZ && z <= ramp.endZ;
+}
+
+function sweepRamp(start, delta, ramp) {
+  const approach = delta.y - delta.z * ramp.slope;
+  const height = start.y - rampHeight(ramp, start.z);
+  if (approach >= 0 || height < -SKIN) return null;
+  const time = Math.max(0, -height / approach);
+  if (time > 1 || !rampContains(ramp, start.x + delta.x * time, start.z + delta.z * time)) return null;
+  return { time, axis: 'y', sign: 1, ramp };
+}
+
 export class WebMotion {
   constructor(spawn, buildings, playBounds, buildingIndex, visibilityIndex) {
     this.spawn = spawn.clone();
     this.webRoute = new WebRoute(buildings, buildingIndex);
     this.visibilityIndex = visibilityIndex ?? this.webRoute.index;
-    const clearance = new Vector3(0.33, 0, 0.33);
+    const clearance = new Vector3(BODY_RADIUS, 0, BODY_RADIUS);
     this.colliders = buildings.flatMap(({ bounds, collisionBounds = [bounds] }) =>
       collisionBounds.map((section) => {
         const box = section.clone().expandByVector(clearance);
@@ -58,6 +76,7 @@ export class WebMotion {
         return box;
       }));
     this.playBounds = playBounds;
+    this.ramps = playBounds.ramps ?? [];
     this.position = new Vector3();
     this.previousPosition = new Vector3();
     this.velocity = new Vector3();
@@ -243,6 +262,18 @@ export class WebMotion {
   }
 
   sweep(remaining) {
+    // Walk down from the deck onto a slope without briefly losing floor contact.
+    if (this.grounded && remaining.y <= 0) {
+      const endX = this.position.x + remaining.x;
+      const endZ = this.position.z + remaining.z;
+      for (const ramp of this.ramps) {
+        if (remaining.z * ramp.slope >= 0 || !rampContains(ramp, endX, endZ)) continue;
+        const entryZ = Math.max(ramp.startZ, Math.min(ramp.endZ, this.position.z));
+        if (!rampContains(ramp, this.position.x, entryZ) ||
+            Math.abs(this.position.y - rampHeight(ramp, entryZ) - SKIN) > 2 * SKIN) continue;
+        remaining.y = Math.min(remaining.y, rampHeight(ramp, endZ) - this.position.y - SKIN);
+      }
+    }
     this.grounded = false;
     for (let pass = 0; pass < 3 && remaining.lengthSq() > 1e-12; pass++) {
       let contact = null;
@@ -254,6 +285,10 @@ export class WebMotion {
         if (time <= 1 && (!river || landZ <= river.near || landZ >= river.far)) {
           contact = { time, axis: 'y', sign: 1 };
         }
+      }
+      for (const ramp of this.ramps) {
+        const hit = sweepRamp(this.position, remaining, ramp);
+        if (hit && (!contact || hit.time < contact.time)) contact = hit;
       }
       for (const axis of ['x', 'z']) {
         if (!remaining[axis]) continue;
@@ -283,7 +318,7 @@ export class WebMotion {
         this.wallContactTime = WALL_CONTACT_WINDOW;
       }
       remaining.multiplyScalar(1 - time);
-      remaining[axis] = 0;
+      remaining[axis] = contact.ramp ? remaining.z * contact.ramp.slope : 0;
     }
     if (this.grounded) this.wallContactTime = 0;
   }

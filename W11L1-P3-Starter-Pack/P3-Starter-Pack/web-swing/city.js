@@ -7,7 +7,7 @@ import { createArchitecture } from './architecture.js';
 import { createSunsetSky, DUSK_HAZE, SUNSET_DIRECTION } from './sunset.js';
 import { createWaterfront } from './waterfront.js';
 import { meshSurface } from './surfaces.js';
-import { TORSO_HEIGHT } from './motion.js';
+import { BODY_RADIUS, TORSO_HEIGHT } from './motion.js';
 
 const BATCH_SIZE = 96;
 
@@ -146,7 +146,14 @@ export async function loadCity(scene, renderer) {
   // Separate the setbacks so their roofs remain walkable around the narrower tiers.
   const landmarkSurfaces = solids.map((mesh) => meshSurface(mesh, model.name));
   const spawn = spawnFeet.clone().add(new THREE.Vector3(0, TORSO_HEIGHT, 0));
-  const bridgeSolids = waterfront.solids.map(mesh => meshSurface(mesh, mesh.name));
+  const bridgeSolids = waterfront.solids.map(mesh => {
+    const surface = meshSurface(mesh, mesh.name);
+    if (mesh === waterfront.bridgeDeck) {
+      // Join the ramps at the slab's edge instead of expanding its box into the slope.
+      surface.collisionBounds = [surface.bounds.clone().expandByVector(new THREE.Vector3(0, 0, -BODY_RADIUS))];
+    }
+    return surface;
+  });
   const shoreline = waterfront.surfaces.map(mesh => meshSurface(mesh, mesh.name));
   const buildings = [...loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface),
     ...landmarkSurfaces, ...bridgeSolids];
@@ -154,7 +161,7 @@ export async function loadCity(scene, renderer) {
     ...shoreline, ...streetSurfaces, ...blockSurfaces, ...avenueSurfaces, meshSurface(ground, 'ground')];
   const { river } = waterfront;
   const playBounds = { min: { x: min.x + 0.5, z: min.z + 0.5 },
-    max: { x: max.x - 0.5, z: river.end - 0.5 }, river };
+    max: { x: max.x - 0.5, z: river.end - 0.5 }, river, ramps: waterfront.ramps };
   return { character, spawn, buildings, surfaces, playBounds, updateWater: waterfront.update,
     viewDistance: Math.hypot(width, river.end - min.z) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
 }
