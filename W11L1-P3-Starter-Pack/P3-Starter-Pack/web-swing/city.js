@@ -3,31 +3,38 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { modelPlacer } from '../web/models.js';
 import { CITY_BOUNDS, createDistrict } from './district.js';
 import { createLandmark } from './landmark.js';
+import { createArchitecture } from './architecture.js';
+import { createSunsetSky, DUSK_HAZE } from './sunset.js';
 import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
 
 const BATCH_SIZE = 96;
 
-function queueInstances(batches, obj, castShadow = false) {
+function queueInstances(batches, obj, castShadow = false, paint) {
   // Keep distant groups eligible for frustum culling while sharing draw calls within each area.
   const area = `${Math.floor(obj.position.x / BATCH_SIZE)},${Math.floor(obj.position.z / BATCH_SIZE)}`;
   obj.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const { geometry, material } = mesh;
     const key = `${area}:${geometry.uuid}:${material.uuid}:${castShadow}`;
-    if (!batches.has(key)) batches.set(key, { geometry, material, castShadow, matrices: [] });
-    batches.get(key).matrices.push(mesh.matrixWorld);
+    if (!batches.has(key)) batches.set(key, { geometry, material, castShadow, instances: [] });
+    batches.get(key).instances.push({ matrix: mesh.matrixWorld, paint });
   });
   obj.removeFromParent();
 }
 
 function addInstances(scene, batches) {
-  for (const { geometry, material, castShadow, matrices } of batches.values()) {
-    const batch = new THREE.InstancedMesh(geometry, material, matrices.length);
+  const tint = new THREE.Color();
+  for (const { geometry, material, castShadow, instances } of batches.values()) {
+    const batch = new THREE.InstancedMesh(geometry, material, instances.length);
     batch.castShadow = castShadow;
     batch.receiveShadow = true;
-    matrices.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+    instances.forEach(({ matrix, paint }, i) => {
+      batch.setMatrixAt(i, matrix);
+      if (paint) batch.setColorAt(i, tint.set(paint));
+    });
     batch.instanceMatrix.needsUpdate = true;
+    if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
     scene.add(batch);
   }
 }
@@ -40,20 +47,22 @@ export async function loadCity(scene, renderer) {
   const width = max.x - min.x, depth = max.z - min.z;
   const centerX = (min.x + max.x) / 2, centerZ = (min.z + max.z) / 2;
   const citySpan = Math.max(width, depth);
-  const sky = new THREE.Color('#afc9df');
-  scene.background = sky;
-  scene.fog = new THREE.FogExp2(sky, 1 / (citySpan * 0.86));
+  const haze = new THREE.Color(DUSK_HAZE);
+  scene.background = haze;
+  scene.fog = new THREE.FogExp2(haze, 1 / (citySpan * 0.79));
+  scene.add(createSunsetSky());
 
   const hdr = await new RGBELoader().loadAsync('../assets/hdri/venice_sunset_1k.hdr');
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(hdr).texture;
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.55;
   hdr.dispose();
   pmrem.dispose();
 
-  const sun = new THREE.DirectionalLight(new THREE.Color('#fff0d8'), 2.5);
+  const sun = new THREE.DirectionalLight('#ffd6b9', 2.55);
+  const twilight = new THREE.HemisphereLight('#efcee8', '#75668b', 0.85);
   sun.target.position.set(centerX, 0, centerZ);
-  sun.position.copy(sun.target.position).add(new THREE.Vector3(-citySpan * 0.5, citySpan * 0.8, citySpan * 0.45));
+  sun.position.set(centerX - citySpan * 0.5, citySpan * 0.46, centerZ + citySpan * 0.67);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.025;
@@ -63,10 +72,10 @@ export async function loadCity(scene, renderer) {
     near: 1, far: sun.position.distanceTo(sun.target.position) + citySpan,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun, sun.target);
+  scene.add(sun, sun.target, twilight);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
-    new THREE.MeshStandardMaterial({ color: data.ground.color, roughness: 1 }));
+    new THREE.MeshStandardMaterial({ color: '#888b75', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(centerX, -0.02, centerZ);
   ground.receiveShadow = true;
@@ -74,12 +83,14 @@ export async function loadCity(scene, renderer) {
 
   const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
   const pavement = new THREE.MeshStandardMaterial({
-    color: '#989fa4', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    color: '#aaa0a8', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const batches = new Map();
   const pavementGeometry = new THREE.PlaneGeometry(1, 1);
+  const gardenPavement = pavement.clone();
+  gardenPavement.color.set('#8f9b7b');
   const avenuePavement = pavement.clone();
-  avenuePavement.color.set('#c4ac86');
+  avenuePavement.color.set('#dab29a');
   avenuePavement.polygonOffsetFactor = -2;
   avenuePavement.polygonOffsetUnits = -2;
   function placePavement({ x, z, width, depth }, material, height, label) {
@@ -91,18 +102,25 @@ export async function loadCity(scene, renderer) {
     queueInstances(batches, plaza);
     return surface;
   }
-  const blockSurfaces = blocks.map((block) => placePavement(block, pavement, -0.012, 'pavement'));
+  const blockSurfaces = blocks.map((block) =>
+    placePavement(block, block.garden ? gardenPavement : pavement, -0.012, block.garden ? 'garden' : 'pavement'));
   const avenueSurfaces = avenueSidewalks.map((walk) => placePavement(walk, avenuePavement, -0.004, 'avenue-sidewalk'));
 
   const place = modelPlacer(scene, data.kitScale);
+  const architecture = createArchitecture();
   const loadedProps = Promise.all(props.map(async (desc) => {
-    const { obj } = await place(desc);
+    const obj = desc.form ? architecture.get(desc.form).clone() : (await place(desc)).obj;
+    if (desc.form) {
+      obj.name = `building-${desc.form}`;
+      obj.position.set(...desc.pos);
+      obj.rotation.y = THREE.MathUtils.degToRad(desc.rotY);
+    }
     if (desc.height) {
       const bounds = new THREE.Box3().setFromObject(obj);
       obj.scale.y *= desc.height / (bounds.max.y - bounds.min.y);
     }
     const surface = meshSurface(obj, obj.name);
-    if (desc.height) queueInstances(batches, obj, true);
+    if (desc.height || desc.scenery) queueInstances(batches, obj, true, desc.paint);
     return { desc, surface };
   }));
   const loadedStreets = Promise.all(streets.map(async (desc) => {

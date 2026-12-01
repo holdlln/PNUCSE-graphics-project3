@@ -400,9 +400,9 @@ function updateAvatar(dt) {
   }
   if (motion.slingshot) heading.copy(motion.slingshot.direction);
   if (heading.lengthSq() > 0.2) avatar.rotation.y = turnToward(avatar.rotation.y, headingOf(heading), 8, dt);
-  const blend = 1 - Math.exp(-9 * dt);
+  const blend = 1 - Math.exp(-(motion.diving ? 16 : 9) * dt);
   const fallLean = THREE.MathUtils.clamp(-motion.velocity.y * 0.021, -0.34, 0.55);
-  const lean = motion.diving ? 1 : (motion.grounded ? 0 : fallLean);
+  const lean = motion.diving ? Math.PI : (motion.grounded ? 0 : fallLean);
   const side = tetherDirection.x * Math.cos(avatar.rotation.y) - tetherDirection.z * Math.sin(avatar.rotation.y);
   const bank = motion.anchor && motion.taut && !motion.grounded ? side * 0.42 : 0;
   avatar.rotation.x = THREE.MathUtils.lerp(avatar.rotation.x, lean, blend);

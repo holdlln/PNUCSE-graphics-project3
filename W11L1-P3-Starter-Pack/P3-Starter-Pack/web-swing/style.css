@@ -1,9 +1,9 @@
 :root {
   color: #f3f8fc;
-  background: #a8c1d6;
+  background: #dfa6bc;
   font-family: system-ui, "Malgun Gothic", sans-serif;
-  --muted: #bfd2df;
-  --panel: #101f30e8;
+  --muted: #e1d2e3;
+  --panel: #241b34eb;
   --cyan: #a9f7e5;
 }
 * { box-sizing: border-box; }
@@ -15,10 +15,10 @@ header, aside, #speedometer {
   position: fixed;
   z-index: 1;
   padding: 12px 16px;
-  border: 1px solid #badefa48;
+  border: 1px solid #ffd8eb50;
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 4px 22px #17314a4d;
+  box-shadow: 0 4px 22px #35264858;
   pointer-events: none;
 }
 header { top: 18px; left: 18px; max-width: min(360px, calc(100vw - 36px)); }

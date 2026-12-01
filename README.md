@@ -2,7 +2,7 @@
 
 스타터팩 도시에서 화면 중앙으로 조준해 거미줄을 걸고 돌아다니는 컴퓨터그래픽스 P3 자유 이동 프로토타입입니다.
 
-864×864m 도시에는 높이 38~96m의 빌딩 420동과 215m 높이의 크라운 타워가 있습니다. 크라운 타워 첨탑 꼭대기에서 대로를 바라보며 시작합니다. 외곽은 한 블록에 타워 한 동씩 배치하고, 곳곳에 광장을 두어 공중에서 방향을 틀 수 있게 했습니다.
+864×864m 도시에는 주택·상가·고층 타워 420동과 215m 높이의 크라운 타워가 있습니다. 크라운 타워 첨탑 꼭대기에서 분홍빛으로 물든 대로를 바라보며 시작합니다. 외곽에는 정원이 있는 집과 광장이 섞여 있습니다.
 
 프레임이 밀리는 동안 3D 해상도가 자동으로 낮아지고, 안정되면 다시 올라갑니다.
 
@@ -46,7 +46,9 @@ python -m http.server 8000 --bind 127.0.0.1
 | [motion.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/motion.js) | 120Hz 이동, 줄 길이, 감기, 슬링샷, 급강하와 충돌 |
 | [web-route.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/web-route.js) | 건물 모서리 굽힘점, 가시성 그래프, 줄 펴기 |
 | [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 공간 분할로 표면 후보를 좁히고 삼각형 교차로 조준과 가림 판정 |
-| [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 랜드마크 위치 |
+| [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵, 대로, 주택·상가·타워 배치와 외벽 색상 |
+| [architecture.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/architecture.js) | 계단형 타워 기하와 저녁 창문 텍스처 |
+| [sunset.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/sunset.js) | 노을 하늘, 구름과 원경 색 |
 | [landmark.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/landmark.js) | 크라운 타워의 입면과 첨탑 시작 위치 |
 | [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도시 메시 인스턴싱, 렌더링·충돌용 표면 생성 |
 | [main.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/main.js) | 포인터·키보드, 카메라, 줄과 캐릭터 표현, HUD |
