@@ -3,7 +3,6 @@ const ROADS = 'city-kit-roads/';
 const TILE = 8;
 export const ROAD_WIDTH = 14;
 const CITY_MARGIN = 3 * TILE;
-const LANDMARK_POSITION = [0, 0, -49];
 export const AVENUE_X = 24;
 const AVENUE_TOWER_OFFSET = 29;
 const AVENUE_START_Z = -72;
@@ -22,6 +21,7 @@ for (const span of OUTER_BLOCK_SPANS) {
 const { x: STREET_X, z: INNER_STREET_Z } = streetRings.at(-1);
 const STREET_Z = [...INNER_STREET_Z, ...Array.from({ length: AVENUE_EXTENSION_ROWS },
   (_, i) => INNER_STREET_Z.at(-1) + (i + 1) * AVENUE_BLOCK_SPAN)];
+const LANDMARK_POSITION = [0, 0, (STREET_Z[0] + STREET_Z[1]) / 2];
 export const CITY_BOUNDS = {
   min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN },
   max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
@@ -205,6 +205,10 @@ export function createDistrict(starterProps) {
     { form: 'glass', pos: [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 48], rotY: 90, height: 96,
       footprint: [21, 22], paint: '#f7f6f4' },
   );
+  // Move the ordinary building that occupied the outer lot to the former Crown Tower site.
+  const outerLotBuilding = props.find(({ form, pos }) =>
+    form && pos[0] === LANDMARK_POSITION[0] && pos[2] === LANDMARK_POSITION[2]);
+  if (outerLotBuilding) outerLotBuilding.pos = [0, 0, -49];
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
 }
