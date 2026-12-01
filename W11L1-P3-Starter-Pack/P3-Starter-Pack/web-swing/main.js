@@ -125,7 +125,8 @@ sound.load().catch((error) => console.warn('효과음 로드 실패', error));
 const segmentCount = 10;
 const ropeCapacity = segmentCount + MAX_WEB_BENDS;
 const rope = new THREE.Group();
-const segmentGeometry = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
+const webRadius = 0.036;
+const segmentGeometry = new THREE.CylinderGeometry(webRadius, webRadius, 1, 6);
 const segmentMaterial = new THREE.MeshBasicMaterial({ color: '#e8fff7' });
 for (let i = 0; i < ropeCapacity; i++) rope.add(new THREE.Mesh(segmentGeometry, segmentMaterial));
 // Draw only the portions behind the depth buffer as a faint, dashed guide.
