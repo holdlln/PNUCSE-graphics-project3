@@ -22,6 +22,7 @@ export const CITY_BOUNDS = {
   min: { x: STREET_X[0] - 2 * TILE, z: STREET_Z[0] - 3 * TILE },
   max: { x: STREET_X.at(-1) + 2 * TILE, z: STREET_Z.at(-1) + 3 * TILE },
 };
+const TOWER_HEIGHT_SCALE = 1.08;
 const towerProfiles = [
   { variant: 'a', height: 47, scale: 0.85 },
   { variant: 'b', height: 64, scale: 0.92 },
@@ -32,7 +33,8 @@ const towerProfiles = [
 
 function tower(profile, pos, rotY = 0) {
   const { variant, height, scale } = profile;
-  return { model: COMMERCIAL + `building-skyscraper-${variant}.glb`, pos, rotY, height, scale };
+  return { model: COMMERCIAL + `building-skyscraper-${variant}.glb`, pos, rotY,
+    height: Math.round(height * TOWER_HEIGHT_SCALE), scale };
 }
 
 const crosswalk = ROADS + 'road-crossing.glb';
