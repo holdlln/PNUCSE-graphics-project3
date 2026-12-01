@@ -40,9 +40,9 @@ function sweepBox(start, delta, box) {
 }
 
 export class WebMotion {
-  constructor(spawn, buildings, playBounds) {
+  constructor(spawn, buildings, playBounds, buildingIndex) {
     this.spawn = spawn.clone();
-    this.webRoute = new WebRoute(buildings);
+    this.webRoute = new WebRoute(buildings, buildingIndex);
     this.colliders = buildings.map(({ bounds }) => {
       const box = bounds.clone().expandByVector(new Vector3(0.33, 0, 0.33));
       box.min.y -= 0.65;

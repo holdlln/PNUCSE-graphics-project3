@@ -4,6 +4,8 @@
 
 768×1,152m 도시에는 빌딩 724동과 215m 높이의 크라운 타워가 있습니다. 148m 전망대에서 시작하면 대로가 앞으로 뻗어 있습니다. 대로 양쪽 고층 빌딩에 번갈아 줄을 걸어 멀리 이동할 수 있습니다.
 
+프레임이 밀리는 동안 3D 해상도가 자동으로 낮아지고, 안정되면 다시 올라갑니다.
+
 ## 실행
 
 선택 트랙은 **three.js (WebGL)** 입니다. Python 3, WebGL 2를 지원하는 데스크톱 브라우저, three.js CDN에 연결할 인터넷이 필요합니다.
@@ -39,7 +41,7 @@ python -m http.server 8000 --bind 127.0.0.1
 | --- | --- |
 | [motion.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/motion.js) | 120Hz 이동, 중력, 최대 줄 길이, 감기, 벽과 옥상 충돌 |
 | [web-route.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/web-route.js) | 건물 모서리 굽힘점, 가시성 그래프, 줄 펴기 |
-| [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 도시 메시 표면 조준과 선분 가림 판정 |
+| [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 공간 분할로 표면 후보를 좁히고 삼각형 교차로 조준과 가림 판정 |
 | [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 맵 크기, 외곽 블록과 도로 배치, 빌딩 높이와 랜드마크 위치 |
 | [landmark.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/landmark.js) | 크라운 타워의 입면과 첨탑, 전망대 시작 위치 |
 | [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도시 메시 인스턴싱, 렌더링·충돌용 표면 생성 |

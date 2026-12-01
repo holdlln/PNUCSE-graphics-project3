@@ -3,7 +3,7 @@ import { Animator, headingOf, turnToward } from '../web/actors.js';
 import { Sound } from '../web/sound.js';
 import { loadCity } from './city.js';
 import { STEP, TORSO_HEIGHT, WebMotion } from './motion.js';
-import { findWebTarget, firstOnSegment } from './surfaces.js';
+import { findWebTarget, firstOnSegment, SurfaceIndex } from './surfaces.js';
 import { MAX_WEB_BENDS } from './web-route.js';
 
 const viewport = document.getElementById('viewport');
@@ -17,7 +17,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const basePixelRatio = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(basePixelRatio);
 const canvas = renderer.domElement;
 canvas.tabIndex = 0;
 canvas.setAttribute('aria-label', '웹 스윙 조작 화면');
@@ -94,9 +95,11 @@ resize();
 addEventListener('resize', resize);
 
 const { character, spawn, buildings, surfaces, playBounds, viewDistance } = await loadCity(scene, renderer);
+const buildingIndex = new SurfaceIndex(buildings);
+const targetIndex = new SurfaceIndex(surfaces);
 camera.far = viewDistance;
 camera.updateProjectionMatrix();
-const motion = new WebMotion(spawn, buildings, playBounds);
+const motion = new WebMotion(spawn, buildings, playBounds, buildingIndex);
 const renderPosition = new THREE.Vector3();
 const avatar = new THREE.Group();
 avatar.rotation.order = 'YXZ';
@@ -222,7 +225,7 @@ function updateCamera(dt, snap = false) {
   setLookDirection(lookDirection);
   const desiredDistance = orbit.distance + Math.min(speed * 0.085, 2);
   cameraGoal.copy(cameraPivot).addScaledVector(lookDirection, -desiredDistance);
-  const wall = firstOnSegment(cameraPivot, cameraGoal, buildings);
+  const wall = firstOnSegment(cameraPivot, cameraGoal, buildingIndex);
   let room = wall ? Math.max(0, wall.distance - 0.45) : desiredDistance;
   if (cameraGoal.y < CAMERA_MIN_HEIGHT) {
     // Shorten the boom along the aim direction as it approaches the ground.
@@ -247,7 +250,7 @@ let wallKickTime = 0;
 function aimAtCenter() {
   aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
   setLookDirection(aimRay.direction);
-  return findWebTarget(aimRay, motion.position, surfaces);
+  return findWebTarget(aimRay, motion.position, targetIndex);
 }
 
 const aimMessages = {
@@ -398,10 +401,47 @@ reset();
 ready = true;
 cursor.hidden = false;
 if (keys.has('KeyE')) fireWeb();
+
+const MIN_RENDER_SCALE = 0.65;
+const RENDER_SAMPLE_TIME = 0.7;
+let renderScale = 1;
+let renderSampleTime = 0;
+let renderSampleFrames = 0;
+let fastRenderSamples = 0;
+function adjustRenderScale(elapsed) {
+  if (document.hidden || elapsed > 0.5) {
+    renderSampleTime = 0;
+    renderSampleFrames = 0;
+    fastRenderSamples = 0;
+    return;
+  }
+  if (elapsed <= 0) return;
+  renderSampleTime += elapsed;
+  renderSampleFrames++;
+  if (renderSampleTime < RENDER_SAMPLE_TIME) return;
+
+  const average = renderSampleTime / renderSampleFrames;
+  renderSampleTime = 0;
+  renderSampleFrames = 0;
+  fastRenderSamples = average < 1 / 57 ? fastRenderSamples + 1 : 0;
+  let nextScale = renderScale;
+  if (average > 1 / 48) nextScale = Math.max(MIN_RENDER_SCALE, renderScale - 0.125);
+  else if (fastRenderSamples >= 3) {
+    nextScale = Math.min(1, renderScale + 0.125);
+    fastRenderSamples = 0;
+  }
+  if (nextScale !== renderScale) {
+    renderScale = nextScale;
+    renderer.setPixelRatio(basePixelRatio * renderScale);
+  }
+}
+
 let previous = null;
 renderer.setAnimationLoop((time) => {
-  const dt = previous === null ? 0 : Math.min((time - previous) / 1000, 0.2);
+  const elapsed = previous === null ? 0 : (time - previous) / 1000;
+  const dt = Math.min(elapsed, 0.2);
   previous = time;
+  adjustRenderScale(elapsed);
   accumulator += dt;
   noticeTime -= dt;
   wallKickTime -= dt;

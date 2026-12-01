@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { firstOnSegment } from './surfaces.js';
+import { firstOnSegment, SurfaceIndex } from './surfaces.js';
 
 export const MAX_WEB_BENDS = 8;
 const EDGE_CLEARANCE = 0.1;
@@ -78,8 +78,9 @@ function shortestDetour(from, to, obstacle, buildings) {
 }
 
 export class WebRoute {
-  constructor(buildings) {
+  constructor(buildings, index = new SurfaceIndex(buildings)) {
     this.buildings = buildings;
+    this.index = index;
     this.bends = []; // Ordered from the original anchor toward the character.
     this.fixedLength = 0;
     this.clearTime = 0;
@@ -95,17 +96,17 @@ export class WebRoute {
   update(anchor, position, dt) {
     if (this.bends.length) {
       const previous = this.bends.at(-2)?.point ?? anchor;
-      this.clearTime = firstOnSegment(position, previous, this.buildings) ? 0 : this.clearTime + dt;
+      this.clearTime = firstOnSegment(position, previous, this.index) ? 0 : this.clearTime + dt;
       if (this.clearTime >= UNWRAP_DELAY) {
         do {
           this.bends.pop();
-        } while (this.bends.length && !firstOnSegment(position, this.bends.at(-2)?.point ?? anchor, this.buildings));
+        } while (this.bends.length && !firstOnSegment(position, this.bends.at(-2)?.point ?? anchor, this.index));
         this.clearTime = 0;
       }
     }
 
     const pivot = this.bends.at(-1)?.point ?? anchor;
-    const hit = firstOnSegment(position, pivot, this.buildings);
+    const hit = firstOnSegment(position, pivot, this.index);
     if (hit && this.bends.length < MAX_WEB_BENDS) {
       const detour = shortestDetour(position, pivot, hit.surface, this.buildings);
       if (detour.length && this.bends.length + detour.length <= MAX_WEB_BENDS) {
@@ -122,8 +123,8 @@ export class WebRoute {
         const next = this.bends[index + 1]?.point ?? position;
         const candidate = projectOnEdge(bend, previous, next, this.slidePoint).lerp(bend.point, 1 - follow);
         if (candidate.distanceToSquared(bend.point) > 1e-8 &&
-            !firstOnSegment(previous, candidate, this.buildings) &&
-            !firstOnSegment(candidate, next, this.buildings)) bend.point.copy(candidate);
+            !firstOnSegment(previous, candidate, this.index) &&
+            !firstOnSegment(candidate, next, this.index)) bend.point.copy(candidate);
       }
       this.fixedLength += previous.distanceTo(bend.point);
       previous = bend.point;
