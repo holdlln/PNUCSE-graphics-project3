@@ -3,6 +3,7 @@ const ROADS = 'city-kit-roads/';
 const TILE = 8;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
+const AVENUE_SETBACK = 4;
 const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
 const AVENUE_BLOCK_SPAN = 48;
 const AVENUE_EXTENSION_ROWS = 0;
@@ -90,8 +91,13 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       const width = right - left, depth = south - north;
       blocks.push({ x: (left + right) / 2, z: (north + south) / 2, width: width - TILE, depth: depth - TILE });
       const lotsZ = depth < 40 ? [(north + south) / 2] : [north + 13, south - 13];
-      for (const [side, x] of [left + 13, right - 13].entries()) {
-        const alongAvenue = !outerOnly && (side === 0 ? left : right) === AVENUE_X;
+      const openBlock = outerOnly && staggered && (column + row) % 3 === 0;
+      const openSide = (Math.floor((column + row) / 3) + row) % 2;
+      for (const [side, lotX] of [left + 13, right - 13].entries()) {
+        const facesAvenue = (side === 0 ? left : right) === AVENUE_X && south > -64;
+        if (openBlock && side === openSide && !facesAvenue) continue;
+        const alongAvenue = !outerOnly && facesAvenue;
+        const x = facesAvenue ? lotX + (side === 0 ? AVENUE_SETBACK : -AVENUE_SETBACK) : lotX;
         // Leave a clear flight path while keeping a tower on both sides of each avenue block.
         const lots = staggered && lotsZ.length === 2 ? [(column + row + side) % 2] : lotsZ.keys();
         for (const lot of lots) {
@@ -133,8 +139,8 @@ export function createDistrict(starterProps) {
     placeBlocks(props, blocks, streets, { outerOnly: true, staggered: ring > 0 });
   }
   placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1, staggered: true });
-  props.push(tower(towerProfiles[4], [AVENUE_X - 13, 0, 51]),
-    tower(towerProfiles[3], [AVENUE_X + 13, 0, 51], 90));
+  props.push(tower(towerProfiles[4], [AVENUE_X - 13 - AVENUE_SETBACK, 0, 51]),
+    tower(towerProfiles[3], [AVENUE_X + 13 + AVENUE_SETBACK, 0, 51], 90));
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
 }
