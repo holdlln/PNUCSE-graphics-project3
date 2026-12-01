@@ -97,6 +97,11 @@ export class WebMotion {
     this.taut = false;
   }
 
+  startDive() {
+    if (this.grounded || this.anchor) return;
+    this.diving = true;
+  }
+
   attachSecond(point) {
     if (!this.anchor || this.slingshot ||
         Math.hypot(point.x - this.anchor.x, point.z - this.anchor.z) < 8) return 'separation';
@@ -125,9 +130,10 @@ export class WebMotion {
   launchSlingshot() {
     const sling = this.slingshot;
     if (!sling || sling.charge < 0.12) return false;
-    const launchSpeed = 18 + sling.charge * 36;
-    this.velocity.multiplyScalar(0.25).addScaledVector(sling.direction, launchSpeed);
-    this.velocity.y = Math.max(6, this.velocity.y + 9);
+    const launchSpeed = 22 + sling.charge * 52;
+    const lift = 11 + sling.charge * 12;
+    this.velocity.multiplyScalar(0.2).addScaledVector(sling.direction, launchSpeed);
+    this.velocity.y = Math.max(lift, this.velocity.y + lift);
     this.speedBonus = Math.max(0, this.velocity.length() - MAX_SPEED);
     this.grounded = false;
     return true;
@@ -144,6 +150,7 @@ export class WebMotion {
     this.velocity.addScaledVector(this.wallNormal, Math.max(0, WALL_KICK_OUT - outward));
     this.velocity.y = Math.max(this.velocity.y, WALL_KICK_UP);
     this.wallContactTime = 0;
+    this.diving = false;
     return 'wall-kick';
   }
 
@@ -170,11 +177,10 @@ export class WebMotion {
     return true;
   }
 
-  step(dt, move, reel, { dive = false, charge = false } = {}) {
+  step(dt, move, reel, { charge = false } = {}) {
     this.previousPosition.copy(this.position);
     this.wallContactTime -= dt;
     const sling = this.slingshot;
-    this.diving = dive && !this.grounded && !this.anchor;
     this.speedBonus = this.diving ? Math.max(this.speedBonus, DIVE_SPEED - MAX_SPEED) :
       Math.max(0, this.speedBonus - 12 * dt);
     if (sling && charge) {

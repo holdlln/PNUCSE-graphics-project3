@@ -85,6 +85,7 @@ addEventListener('blur', () => {
 
 const scene = new THREE.Scene();
 const BASE_FOV = 62;
+const SLING_CAMERA_TIME = 0.65;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.12);
 function resize() {
   camera.aspect = viewport.clientWidth / viewport.clientHeight;
@@ -260,7 +261,8 @@ function updateCamera(dt, snap = false) {
     THREE.MathUtils.lerp(cameraDistance, room, 1 - Math.exp(-6 * dt)));
   camera.position.copy(cameraPivot).addScaledVector(lookDirection, -cameraDistance);
   camera.lookAt(cameraLookAt.copy(camera.position).add(lookDirection));
-  const lookFov = BASE_FOV + Math.min(speed * 0.3, 9) + (motion.diving ? 11 : 0);
+  const launchFov = 10 * slingCameraTime / SLING_CAMERA_TIME;
+  const lookFov = BASE_FOV + Math.min(speed * 0.3, 9) + (motion.diving ? 11 : launchFov);
   const fov = THREE.MathUtils.lerp(camera.fov, lookFov, blend);
   if (fov !== camera.fov) {
     camera.fov = fov;
@@ -273,6 +275,7 @@ function updateCamera(dt, snap = false) {
 let shotNotice = '';
 let noticeTime = 0;
 let wallKickTime = 0;
+let slingCameraTime = 0;
 function aimAtCenter() {
   aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
   setLookDirection(aimRay.direction);
@@ -345,6 +348,7 @@ function releaseWeb() {
   }
   const launched = motion.launchSlingshot();
   motion.release();
+  if (launched) slingCameraTime = SLING_CAMERA_TIME;
   showNotice(launched ? '슬링샷 발사 · E로 다시 연결' : 'E를 놓아 해제 · 다시 걸려면 E를 누른 채 유지', 1.4);
 }
 
@@ -355,6 +359,7 @@ function handleAction(key) {
   if (key === 'Escape' && document.pointerLockElement === canvas) document.exitPointerLock();
   if (key === 'Space' && motion.jump() === 'wall-kick') wallKickTime = 0.28;
   if (key === 'KeyQ') toggleSecondWeb();
+  if (key === 'KeyF') motion.startDive();
   if (key === 'KeyM') {
     sound.toggleMute();
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
@@ -457,6 +462,7 @@ function reset() {
   avatar.rotation.set(0, Math.PI + defaults.yaw, 0);
   noticeTime = 0;
   wallKickTime = 0;
+  slingCameraTime = 0;
   flashTime = 0;
   accumulator = 0;
   updateCamera(0, true);
@@ -510,9 +516,10 @@ renderer.setAnimationLoop((time) => {
   accumulator += dt;
   noticeTime -= dt;
   wallKickTime -= dt;
+  slingCameraTime = Math.max(0, slingCameraTime - dt);
   updateInput();
   const reeling = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const abilities = { dive: keys.has('KeyF'), charge: keys.has('KeyS') };
+  const abilities = { charge: keys.has('KeyS') };
   const wasGrounded = motion.grounded;
   while (accumulator + 1e-10 >= STEP) {
     motion.step(STEP, move, reeling, abilities);
