@@ -42,14 +42,14 @@ function createWater(width, centerX, nearZ, tint, fogDensity) {
         float distanceToEye = length(toEye);
         vec3 eye = normalize(toEye);
         float grazing = pow(1.0 - max(0.0, dot(normal, eye)), 3.0);
-        vec3 color = mix(vec3(0.035, 0.066, 0.074), vec3(0.34, 0.195, 0.113), grazing);
+        vec3 color = mix(vec3(0.035, 0.061, 0.070), vec3(0.27, 0.123, 0.063), grazing);
         color *= 0.93 + 0.06 * c + 0.05 * a;
         vec3 halfVector = normalize(sun + eye);
         float glint = pow(max(0.0, dot(normal, halfVector)), 108.0);
         float facing = dot(-eye.xz / max(length(eye.xz), 0.0001), normalize(sun.xz));
         float glow = pow(max(0.0, facing), 74.0) * grazing;
-        color += vec3(0.76, 0.52, 0.22) * glow * (0.29 + glint * 0.42);
-        color += vec3(1.0, 0.52, 0.16) * glint * 0.72;
+        color += vec3(0.76, 0.38, 0.16) * glow * (0.29 + glint * 0.42);
+        color += vec3(0.84, 0.42, 0.14) * glint * 0.53;
         float fog = 1.0 - exp(-pow(distanceToEye * fogDensity, 2.0));
         gl_FragColor = vec4(mix(color, fogTint, fog * 0.85), 1.0);
         #include <tonemapping_fragment>

@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>스파이더맨 - 웹스윙 시뮬레이션</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=39">
+  <link rel="stylesheet" href="./style.css?v=40">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=39",
-        "./city.js": "./city.js?v=39",
-        "./district.js": "./district.js?v=39",
-        "./motion.js": "./motion.js?v=39",
-        "./surfaces.js": "./surfaces.js?v=39",
-        "./landmark.js": "./landmark.js?v=39",
-        "./web-route.js": "./web-route.js?v=39",
-        "./sunset.js": "./sunset.js?v=39",
-        "./architecture.js": "./architecture.js?v=39",
-        "./waterfront.js": "./waterfront.js?v=39"
+        "./main.js": "./main.js?v=40",
+        "./city.js": "./city.js?v=40",
+        "./district.js": "./district.js?v=40",
+        "./motion.js": "./motion.js?v=40",
+        "./surfaces.js": "./surfaces.js?v=40",
+        "./landmark.js": "./landmark.js?v=40",
+        "./web-route.js": "./web-route.js?v=40",
+        "./sunset.js": "./sunset.js?v=40",
+        "./architecture.js": "./architecture.js?v=40",
+        "./waterfront.js": "./waterfront.js?v=40"
       }
     }
   </script>
@@ -35,10 +35,7 @@
   </header>
   <div id="cursor" hidden aria-hidden="true"></div>
   <section id="music-controls" aria-label="배경음악">
-    <button id="music-button" type="button" disabled>음원 선택</button>
     <a href="https://www.youtube.com/watch?v=ApXoWvfEYVU" target="_blank" rel="noopener noreferrer">Sunflower 듣기</a>
-    <input id="music-file" type="file" accept="audio/*,.mp3,.m4a" hidden>
-    <p id="music-status" role="status" hidden></p>
   </section>
   <aside aria-label="조작 안내">
     <p><kbd>E</kbd> 누르고 걸기 · 놓아서 비행 <kbd>Shift</kbd> 줄 감기</p>

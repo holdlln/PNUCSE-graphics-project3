@@ -1,6 +1,6 @@
 :root {
   color: #f3f8fc;
-  background: #eab185;
+  background: #ad623d;
   font-family: system-ui, "Malgun Gothic", sans-serif;
   --muted: #e1d2e3;
   --panel: #241b34eb;
@@ -43,17 +43,7 @@ aside kbd:not(:first-child) { margin-left: 6px; }
   background: var(--panel);
   font-size: 12px;
 }
-#music-controls button {
-  font: inherit;
-  color: inherit;
-  background: #554660;
-  border: 1px solid #857394;
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-#music-controls a { margin-left: 6px; color: var(--cyan); }
-#music-status { max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#music-controls a { color: var(--cyan); }
 #cursor {
   position: fixed;
   z-index: 3;

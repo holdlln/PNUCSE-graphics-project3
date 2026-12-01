@@ -123,58 +123,15 @@ const heading = new THREE.Vector3();
 const sound = new Sound(scene);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
 
-const musicButton = document.getElementById('music-button');
-const musicFile = document.getElementById('music-file');
-const musicStatus = document.getElementById('music-status');
 const music = new Audio();
 music.loop = true;
 music.volume = 0.22;
 music.preload = 'none';
-const defaultMusic = new URL('./local-media/sunflower.mp3', import.meta.url).href;
-let musicUrl = defaultMusic;
-let musicName = 'Sunflower · Post Malone & Swae Lee';
-music.src = musicUrl;
-
-function playMusic() {
-  if (!musicUrl || !music.paused || music.error) return;
-  const source = musicUrl;
-  music.play().catch(error => {
-    if (musicUrl === source && error.name === 'NotAllowedError') {
-      musicStatus.hidden = false;
-      musicStatus.textContent = '게임 화면을 클릭해 재생';
-    }
-  });
-}
-
-musicButton.addEventListener('click', () => musicFile.click());
-musicFile.addEventListener('change', () => {
-  const file = musicFile.files[0];
-  if (!file) return;
-  music.pause();
-  if (musicUrl?.startsWith('blob:')) URL.revokeObjectURL(musicUrl);
-  musicUrl = URL.createObjectURL(file);
-  musicName = file.name;
-  music.src = musicUrl;
-  musicFile.value = '';
-  musicStatus.hidden = false;
-  musicStatus.textContent = musicName;
-  playMusic();
-  canvas.focus({ preventScroll: true });
+music.src = new URL('./local-media/sunflower.mp3', import.meta.url).href;
+canvas.addEventListener('pointerdown', () => {
+  // The local recording is optional. A missing or blocked track does not interrupt play.
+  if (music.paused && !music.error) music.play().catch(() => {});
 });
-music.addEventListener('playing', () => {
-  musicStatus.hidden = false;
-  musicStatus.textContent = musicName;
-});
-music.addEventListener('error', () => {
-  if (musicUrl === defaultMusic) {
-    musicUrl = null;
-    musicStatus.hidden = true;
-  } else {
-    musicStatus.textContent = '재생할 수 없는 음원 파일';
-  }
-});
-canvas.addEventListener('pointerdown', playMusic);
-musicButton.disabled = false;
 
 const segmentCount = 10;
 const ropeCapacity = segmentCount + MAX_WEB_BENDS;
