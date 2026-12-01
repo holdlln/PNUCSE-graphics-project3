@@ -10,36 +10,58 @@ const designs = {
   terrace: {
     tiers: [[0, 0.23, 1, 1], [0.23, 0.77, 0.86, 0.82], [0.77, 0.94, 0.68, 0.72, 0.05],
       [0.94, 0.97, 0.72, 0.76, 0.05], [0.97, 1, 0.34, 0.44, 0.1, -0.06]],
-    wall: '#afb8bf', trim: '#e0e3e1', glass: '#4e6a7b', reflection: '#a6bac5',
-    roof: '#8c989d', floors: 22, bays: 9, window: [0.86, 0.82], roughness: 0.46,
+    wall: '#aaa194', trim: '#ddd0b9', glass: '#4e6573', reflection: '#b6b1ad',
+    roof: '#8d8173', floors: 22, bays: 9, window: [0.83, 0.76], roughness: 0.46,
   },
   exchange: {
     tiers: [[0, 0.17, 1, 1], [0.17, 0.93, 0.84, 0.82, -0.045], [0.93, 0.96, 0.88, 0.86, -0.045],
       [0.96, 1, 0.48, 0.42, -0.1, 0.09]],
-    wall: '#d4cec1', trim: '#ece8dd', glass: '#536474', reflection: '#95a5ac',
-    roof: '#a49f96', floors: 21, bays: 8, window: [0.59, 0.87], roughness: 0.67,
+    wall: '#d4be9f', trim: '#f1dfc3', glass: '#4c5864', reflection: '#9f9f9b',
+    roof: '#a08d76', floors: 21, bays: 8, window: [0.56, 0.88, 0], roughness: 0.67,
   },
   glass: {
-    tiers: [[0, 0.13, 1, 1], [0.13, 0.94, 0.92, 0.84, 0.025, 0.04],
-      [0.94, 0.97, 0.82, 0.76, 0.025, 0.04], [0.97, 1, 0.46, 0.46, 0.12, -0.03]],
-    wall: '#718998', trim: '#b8c9cf', glass: '#3e6075', reflection: '#91b2c3',
-    roof: '#80959f', floors: 23, bays: 12, window: [0.97, 0.95], roughness: 0.32,
+    tiers: [[0, 0.13, 1, 1], [0.13, 0.96, 0.92, 0.84, 0.025, 0.04],
+      [0.96, 1, 0.94, 0.86, 0.025, 0.04]],
+    wall: '#788893', trim: '#b6bfc1', glass: '#364f63', reflection: '#92adb7',
+    roof: '#7b8991', floors: 23, bays: 12, window: [0.97, 0.95, 0], roughness: 0.32,
+  },
+  twin: {
+    tiers: [[0, 0.17, 1, 1], [0.17, 0.76, 0.32, 0.76, -0.28, 0.07],
+      [0.17, 0.97, 0.40, 0.72, 0.25, -0.08], [0.76, 0.79, 0.34, 0.78, -0.28, 0.07],
+      [0.97, 1, 0.42, 0.74, 0.25, -0.08]],
+    wall: '#798688', trim: '#b8b9a9', glass: '#3d5358', reflection: '#a3b4af',
+    roof: '#6f7c79', floors: 24, bays: 6, window: [0.95, 0.9, 0], roughness: 0.36,
+  },
+  stepped: {
+    tiers: [[0, 0.15, 1, 1], [0.15, 0.67, 0.85, 0.83, -0.065, 0.03],
+      [0.67, 0.83, 0.66, 0.67, -0.11, 0.02], [0.83, 0.94, 0.48, 0.55, -0.15, 0.02],
+      [0.94, 1, 0.19, 0.44, -0.24, 0.02]],
+    wall: '#b99a74', trim: '#e2caa4', glass: '#515150', reflection: '#a19684',
+    roof: '#876c55', floors: 25, bays: 10, window: [0.48, 0.86, 0], roughness: 0.72,
   },
   cornice: {
     tiers: [[0, 0.79, 0.97, 0.97], [0.79, 0.84, 1, 1], [0.84, 1, 0.65, 0.57, -0.1, 0.08]],
-    wall: '#b7aca0', trim: '#d7cec1', glass: '#576b77', reflection: '#9daeb5',
-    roof: '#938c82', floors: 14, bays: 8, window: [0.91, 0.58], roughness: 0.63,
+    wall: '#c4aa8c', trim: '#e4cfb3', glass: '#4e5b62', reflection: '#aaaca3',
+    roof: '#9b8770', floors: 14, bays: 7, window: [0.96, 0.53, 0], roughness: 0.63,
   },
   masonry: {
     tiers: [[0, 0.16, 1, 1], [0.16, 0.86, 0.92, 0.92], [0.86, 0.93, 0.98, 0.98],
       [0.93, 1, 0.6, 0.46, 0.1, -0.1]],
-    wall: '#c7c9c4', trim: '#e2e1d9', glass: '#596d7a', reflection: '#a1acaf',
-    roof: '#8e938f', floors: 16, bays: 9, window: [0.66, 0.72], roughness: 0.74,
+    wall: '#a77565', trim: '#c9a48d', glass: '#48535b', reflection: '#9a9a8e',
+    roof: '#876d63', floors: 16, bays: 9, window: [0.60, 0.71, 0], roughness: 0.76,
+    brickwork: true,
   },
   loft: {
     tiers: [[0, 0.57, 1, 1], [0.57, 0.9, 0.74, 0.82, -0.09, 0], [0.9, 1, 0.37, 0.44, -0.09, 0]],
-    wall: '#a9a6a0', trim: '#d1cbc4', glass: '#4c697a', reflection: '#91a8b5',
-    roof: '#818988', floors: 13, bays: 7, window: [0.88, 0.76], roughness: 0.53,
+    wall: '#a69d90', trim: '#cec0aa', glass: '#485f6b', reflection: '#a3a9aa',
+    roof: '#797971', floors: 13, bays: 6, window: [0.86, 0.78, 1.2], roughness: 0.53,
+  },
+  gallery: {
+    tiers: [[0, 0.19, 1, 1], [0.19, 0.93, 0.60, 0.62, -0.18, -0.12],
+      [0.19, 0.62, 0.36, 0.93, 0.30, 0.025], [0.62, 0.67, 0.40, 0.96, 0.30, 0.02],
+      [0.93, 1, 0.63, 0.65, -0.18, -0.12]],
+    wall: '#b0a79b', trim: '#ded5c4', glass: '#4a5b61', reflection: '#a7afaa',
+    roof: '#788277', floors: 14, bays: 6, window: [0.96, 0.58, 0], roughness: 0.56,
   },
 };
 
@@ -50,7 +72,7 @@ function createFacadeLayer() {
   return image.getContext('2d');
 }
 
-function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, window }, seed) {
+function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, window, brickwork }, seed) {
   const paint = createFacadeLayer();
   const glow = createFacadeLayer();
   const gradient = paint.createLinearGradient(0, 0, 0, ATLAS_HEIGHT);
@@ -61,13 +83,22 @@ function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, windo
   paint.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
   paint.fillStyle = roof;
   paint.fillRect(0, 0, ATLAS_WIDTH, 12);
+  if (brickwork) {
+    paint.fillStyle = 'rgba(88, 54, 42, 0.24)';
+    for (let row = 0; row < 80; row++) {
+      const y = FACADE_TOP + row * 6;
+      paint.fillRect(0, y, ATLAS_WIDTH, 0.65);
+      for (let x = (row % 2) * 8; x < ATLAS_WIDTH; x += 16) paint.fillRect(x, y, 0.65, 6);
+    }
+  }
   glow.fillStyle = '#000000';
   glow.fillRect(0, 0, ATLAS_WIDTH, ATLAS_HEIGHT);
 
   const storey = FACADE_HEIGHT / floors;
   const bayWidth = (ATLAS_WIDTH - 20) / bays;
-  const width = bayWidth * window[0];
-  const height = storey * window[1];
+  const [windowWidth, windowHeight, mullionWidth = 0.8] = window;
+  const width = bayWidth * windowWidth;
+  const height = storey * windowHeight;
   for (let floor = 0; floor < floors; floor++) {
     const y = FACADE_TOP + floor * storey;
     const top = y + (storey - height) / 2;
@@ -83,7 +114,7 @@ function paintFacades({ wall, trim, glass, reflection, roof, floors, bays, windo
       paint.fillStyle = lit ? '#d1baa0' : skyReflection;
       paint.fillRect(x + 1, top + 1, width - 2, height - 2);
       paint.fillStyle = trim;
-      paint.fillRect(x + width / 2, top + 1, 0.8, height - 2);
+      paint.fillRect(x + (width - mullionWidth) / 2, top + 1, mullionWidth, height - 2);
       if (lit) {
         glow.fillStyle = '#e6bd90';
         glow.fillRect(x + 1, top + 1, width - 2, height - 2);

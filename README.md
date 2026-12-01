@@ -2,7 +2,7 @@
 
 스타터팩 도시에서 화면 중앙으로 조준해 거미줄을 걸고 돌아다니는 컴퓨터그래픽스 P3 자유 이동 프로토타입입니다.
 
-928×928m 도시에는 높이 38~104m의 청회색 유리 타워와 밝은 석재 오피스 등 420동, 그리고 215m 높이의 크라운 타워가 있습니다. 폭 12m 도로를 따라 광장과 가로수가 이어지고, 빌딩의 상층에는 테라스와 옥상 구조물이 있습니다. 크라운 타워 첨탑 꼭대기에서 주황빛 노을이 드는 대로를 바라보며 시작합니다.
+928×928m 도시에는 높이 38~104m의 건물 420동과 215m 높이의 크라운 타워가 있습니다. 폭 12m 도로를 따라 밝은 석재 오피스, 벽돌 건물, 청회색 유리 타워와 높이가 다른 쌍둥이 빌딩이 이어집니다. 크라운 타워 첨탑 꼭대기에서 주황빛 노을이 드는 대로를 바라보며 시작합니다.
 
 프레임이 밀리는 동안 3D 해상도가 자동으로 낮아지고, 안정되면 다시 올라갑니다.
 
@@ -47,7 +47,7 @@ python -m http.server 8000 --bind 127.0.0.1
 | [web-route.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/web-route.js) | 건물 모서리 굽힘점, 가시성 그래프, 줄 펴기 |
 | [surfaces.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/surfaces.js) | 공간 분할로 표면 후보를 좁히고 삼각형 교차로 조준과 가림 판정 |
 | [district.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/district.js) | 블록과 대로, 중고층 건물의 폭·깊이·높이·입면 배치 |
-| [architecture.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/architecture.js) | 6종의 건물 기하, 층별 충돌 경계, 외벽과 저녁 창문 텍스처 |
+| [architecture.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/architecture.js) | 9종의 건물 기하, 층별 충돌 경계, 외벽과 저녁 창문 텍스처 |
 | [sunset.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/sunset.js) | 노을 하늘, 구름과 원경 색 |
 | [landmark.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/landmark.js) | 크라운 타워의 입면과 첨탑 시작 위치 |
 | [city.js](W11L1-P3-Starter-Pack/P3-Starter-Pack/web-swing/city.js) | 도시 로드, 도시 메시 인스턴싱, 렌더링·충돌용 표면 생성 |

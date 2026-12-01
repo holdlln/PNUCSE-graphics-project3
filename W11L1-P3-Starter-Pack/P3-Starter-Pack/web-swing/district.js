@@ -26,8 +26,8 @@ export const CITY_BOUNDS = {
   max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
 };
 const towerHeights = [63, 81, 72, 104, 91];
-const towerForms = ['terrace', 'exchange', 'glass'];
-const midriseForms = ['cornice', 'masonry', 'loft'];
+const towerForms = ['terrace', 'exchange', 'glass', 'twin', 'stepped'];
+const midriseForms = ['cornice', 'masonry', 'loft', 'gallery'];
 const facadeShades = ['#ffffff', '#f2f0ed', '#ebeae8', '#e4e3e1', '#f7f6f4'];
 function styleAt(x, z) {
   const seed = (Math.imul(x + 613, 73856093) ^ Math.imul(z + 331, 19349663)) >>> 0;
