@@ -3,29 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>스파이더맨 - 웹스윙 시뮬레이션</title>
+  <title>웹스윙 시뮬레이터 - Spiderman</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Oxanium:wght@600;800&display=swap">
-  <link rel="stylesheet" href="./style.css?v=47">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Han+Sans&family=Oxanium:wght@600;800&display=swap">
+  <link rel="stylesheet" href="./style.css?v=54">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=47",
-        "./city.js": "./city.js?v=47",
-        "./district.js": "./district.js?v=47",
-        "./motion.js": "./motion.js?v=47",
-        "./surfaces.js": "./surfaces.js?v=47",
-        "./landmark.js": "./landmark.js?v=47",
-        "./web-route.js": "./web-route.js?v=47",
-        "./sunset.js": "./sunset.js?v=47",
-        "./architecture.js": "./architecture.js?v=47",
-        "./waterfront.js": "./waterfront.js?v=47",
-        "./rooftop.js": "./rooftop.js?v=47"
+        "./main.js": "./main.js?v=54",
+        "./city.js": "./city.js?v=54",
+        "./district.js": "./district.js?v=54",
+        "./motion.js": "./motion.js?v=54",
+        "./surfaces.js": "./surfaces.js?v=54",
+        "./landmark.js": "./landmark.js?v=54",
+        "./web-route.js": "./web-route.js?v=54",
+        "./sunset.js": "./sunset.js?v=54",
+        "./architecture.js": "./architecture.js?v=54",
+        "./waterfront.js": "./waterfront.js?v=54",
+        "./rooftop.js": "./rooftop.js?v=54",
+        "./thwip.js": "./thwip.js?v=54"
       }
     }
   </script>
@@ -35,13 +36,25 @@
   <div class="vignette" aria-hidden="true"></div>
   <div class="top-hud">
     <header>
-      <p class="kicker">WEB-SWING SIMULATION</p>
-      <h1>스파이더맨</h1>
-      <div class="state-row">
-        <p id="status" role="status">로딩 중</p>
-        <span id="status-value" aria-hidden="true" hidden></span>
+      <svg class="emblem" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="47" class="emblem-disc"/>
+        <g class="emblem-web">
+          <path d="M50 6v88M6 50h88M19 19l62 62M81 19L19 81"/>
+          <path d="M50 18 Q60 28 72 28 Q72 40 82 50 Q72 60 72 72 Q60 72 50 82 Q40 72 28 72 Q28 60 18 50 Q28 40 28 28 Q40 28 50 18Z"/>
+          <path d="M50 32 Q56 38 63 37 Q62 44 68 50 Q62 56 63 63 Q56 62 50 68 Q44 62 37 63 Q38 56 32 50 Q38 44 37 37 Q44 38 50 32Z"/>
+        </g>
+        <path class="emblem-legs" d="M46 46 L36 38 L33 30 M54 46 L64 38 L67 30 M45 50 L33 48 L27 42 M55 50 L67 48 L73 42 M45 56 L34 60 L29 68 M55 56 L66 60 L71 68 M46 60 L39 68 L37 76 M54 60 L61 68 L63 76"/>
+        <path class="emblem-spider" d="M50 40c4 0 6 3 6 6 0 2-1 3-2 4 2 1 3 4 3 7 0 4-3 7-7 7s-7-3-7-7c0-3 1-6 3-7-1-1-2-2-2-4 0-3 2-6 6-6z"/>
+      </svg>
+      <div class="title-block">
+        <p class="kicker">SPIDERMAN</p>
+        <h1>웹스윙 시뮬레이터</h1>
+        <div class="state-row">
+          <p id="status" role="status">로딩 중</p>
+          <span id="status-value" aria-hidden="true" hidden></span>
+        </div>
+        <p id="aim">표면을 조준하고 E를 누르세요</p>
       </div>
-      <p id="aim">표면을 조준하고 E를 누르세요</p>
     </header>
     <section class="music-player" aria-label="배경음악">
       <iframe title="Spotify에서 Sunflower 재생"
@@ -62,8 +75,16 @@
     </aside>
     <div id="speedometer" aria-hidden="true">
       <svg viewBox="0 0 100 100">
+        <defs>
+          <linearGradient id="gauge-heat" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#2f6bff"/>
+            <stop offset="0.55" stop-color="#e8213a"/>
+            <stop offset="1" stop-color="#ffb36b"/>
+          </linearGradient>
+        </defs>
         <circle class="gauge-track" cx="50" cy="50" r="42" pathLength="100"/>
         <circle class="gauge-fill" cx="50" cy="50" r="42" pathLength="100"/>
+        <circle class="gauge-ticks" cx="50" cy="50" r="34" pathLength="100"/>
       </svg>
       <div class="gauge-readout"><span id="speed">0</span><small>KM/H</small></div>
     </div>

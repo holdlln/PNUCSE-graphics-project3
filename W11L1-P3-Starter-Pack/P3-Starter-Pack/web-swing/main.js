@@ -5,6 +5,7 @@ import { loadCity } from './city.js';
 import { STEP, TORSO_HEIGHT, WebMotion } from './motion.js';
 import { findWebTarget, firstOnSegment, SurfaceIndex } from './surfaces.js';
 import { MAX_WEB_BENDS } from './web-route.js';
+import { addThwip } from './thwip.js';
 
 const viewport = document.getElementById('viewport');
 const status = document.getElementById('status');
@@ -123,6 +124,7 @@ const tetherDirection = new THREE.Vector3();
 const heading = new THREE.Vector3();
 
 const sound = new Sound(scene);
+addThwip(sound);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
 
 const segmentCount = 10;
@@ -316,7 +318,7 @@ function fireWeb() {
     webAge = 0;
     flashTime = 0;
     noticeTime = 0;
-    sound.play('throw');
+    sound.play('thwip');
   } else {
     showNotice('다른 표면을 조준하세요');
   }
@@ -343,7 +345,7 @@ function toggleSecondWeb() {
     return;
   }
   noticeTime = 0;
-  sound.play('throw');
+  sound.play('thwip');
 }
 
 function releaseWeb() {
