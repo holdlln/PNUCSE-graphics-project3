@@ -11,7 +11,7 @@ const MAX_SPEED = 36;
 const DIVE_GRAVITY = 48;
 const DIVE_SPEED = 56;
 const SLING_STRETCH = 16;
-const SLING_PULL_SPEED = 11;
+const SLING_PULL_SPEED = 15;
 const MAX_REEL_SPEED = 30;
 const REEL_ACCELERATION = 110;
 const MIN_FREE_WEB_LENGTH = 0.32;
@@ -128,8 +128,15 @@ export class WebMotion {
         Math.hypot(point.x - this.anchor.x, point.z - this.anchor.z) < 8) return 'separation';
     if (firstOnSegment(this.position, this.anchor, this.visibilityIndex) ||
         firstOnSegment(this.position, point, this.visibilityIndex)) return 'blocked';
-    const direction = this.anchor.clone().lerp(point, 0.5).sub(this.position).setY(0);
-    if (direction.lengthSq() < 4) return 'separation';
+    const toMiddle = this.anchor.clone().lerp(point, 0.5).sub(this.position).setY(0);
+    if (toMiddle.lengthSq() < 4) return 'separation';
+    toMiddle.normalize();
+    // Fire square to the band between the two anchors, like a real slingshot, so standing a
+    // little off-centre still launches straight through the gap. Fall back to the midpoint
+    // when the player stands far to one side.
+    const direction = new Vector3(point.z - this.anchor.z, 0, this.anchor.x - point.x).normalize();
+    if (direction.dot(toMiddle) < 0) direction.negate();
+    if (direction.dot(toMiddle) < 0.6) direction.copy(toMiddle);
     this.slingshot = {
       anchor: point.clone(),
       origin: this.position.clone(),
@@ -150,8 +157,8 @@ export class WebMotion {
     const sling = this.slingshot;
     if (!sling || sling.charge * SLING_STRETCH < 1) return false;
     const power = sling.charge * (2 - sling.charge);
-    const launchSpeed = 22 + power * 68;
-    const lift = 11 + power * 20;
+    const launchSpeed = 28 + power * 72;
+    const lift = 12 + power * 20;
     this.velocity.multiplyScalar(0.2).addScaledVector(sling.direction, launchSpeed);
     this.velocity.y = Math.max(lift, this.velocity.y + lift);
     this.speedBonus = Math.max(0, this.velocity.length() - MAX_SPEED);
@@ -204,7 +211,7 @@ export class WebMotion {
     this.speedBonus = this.diving ? Math.max(this.speedBonus, DIVE_SPEED - MAX_SPEED) :
       Math.max(0, this.speedBonus - 12 * dt);
     if (sling && charge) {
-      const pull = -SLING_PULL_SPEED * Math.min(1, (1 - sling.charge) * 6);
+      const pull = -SLING_PULL_SPEED * Math.min(1, (1 - sling.charge) * 10);
       const response = 1 - Math.exp(-9 * dt);
       this.velocity.x += (sling.direction.x * pull - this.velocity.x) * response;
       this.velocity.z += (sling.direction.z * pull - this.velocity.z) * response;

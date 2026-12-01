@@ -21,9 +21,13 @@ for (const span of OUTER_BLOCK_SPANS) {
 const { x: STREET_X, z: INNER_STREET_Z } = streetRings.at(-1);
 const STREET_Z = [...INNER_STREET_Z, ...Array.from({ length: AVENUE_EXTENSION_ROWS },
   (_, i) => INNER_STREET_Z.at(-1) + (i + 1) * AVENUE_BLOCK_SPAN)];
-const LANDMARK_POSITION = [0, 0, (STREET_Z[0] + STREET_Z[1]) / 2];
+// Stand the Crown Tower at the north end of the avenue street so the spawn looks
+// straight down the road to the bridge with no blocks in between.
+const LANDMARK_DEPTH = 17.8;
+const LANDMARK_POSITION = [AVENUE_X, 0, STREET_Z[0] - ROAD_WIDTH / 2 - LANDMARK_DEPTH / 2 - 0.6];
 export const CITY_BOUNDS = {
-  min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN },
+  // One extra tile north leaves ground behind the tower.
+  min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN - TILE },
   max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
 };
 const towerHeights = [63, 81, 72, 104, 91];
@@ -205,10 +209,10 @@ export function createDistrict(starterProps) {
     { form: 'glass', pos: [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 48], rotY: 90, height: 96,
       footprint: [21, 22], paint: '#f7f6f4' },
   );
-  // Move the ordinary building that occupied the outer lot to the former Crown Tower site.
+  // Fill the former Crown Tower site in the starter blocks with a copy of the nearest outer-lot building.
   const outerLotBuilding = props.find(({ form, pos }) =>
-    form && pos[0] === LANDMARK_POSITION[0] && pos[2] === LANDMARK_POSITION[2]);
-  if (outerLotBuilding) outerLotBuilding.pos = [0, 0, -49];
+    form && pos[0] === 0 && pos[2] === (STREET_Z[0] + STREET_Z[1]) / 2);
+  if (outerLotBuilding) props.push({ ...outerLotBuilding, pos: [0, 0, -49] });
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
 }

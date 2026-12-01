@@ -7,6 +7,10 @@ const WATER_LEVEL = -7.5;
 const DECK_HEIGHT = 8;
 const DECK_WIDTH = 18;
 const DECK_THICKNESS = 1.7;
+// Tall towers keep the crossbeams above a full-power slingshot arc.
+const TOWER_HEIGHT = 46;
+// Launch arrows sit close to each pier so a full pull-back stays on the flat deck.
+const LAUNCH_MARK = 15;
 
 function createWater(width, centerX, nearZ, tint, fogDensity) {
   const material = new THREE.ShaderMaterial({
@@ -166,26 +170,26 @@ export function createWaterfront(scene, { min, max }, avenueX) {
     for (const side of [-1, 1]) {
       const x = avenueX + side * 10.3;
       solids.push(box('bridge-pier-base', stone, x, -4.2 + DECK_HEIGHT / 2, z, 5.8, 12 + DECK_HEIGHT, 7.1));
-      solids.push(box('bridge-tower', steel, x, DECK_HEIGHT + 16.5, z, 3.1, 35, 4.6));
-      box('bridge-tower-cap', paving, x, DECK_HEIGHT + 34.15, z, 3.4, 0.3, 4.8);
+      solids.push(box('bridge-tower', steel, x, DECK_HEIGHT + TOWER_HEIGHT / 2 - 1, z, 3.1, TOWER_HEIGHT, 4.6));
+      box('bridge-tower-cap', paving, x, DECK_HEIGHT + TOWER_HEIGHT - 0.85, z, 3.4, 0.3, 4.8);
       surfaces.push(box('bridge-anchor', anchorPaint, x, DECK_HEIGHT + 10, z + face * 2.47, 2.8, 3.6, 0.3));
-      for (const offset of [24, 27]) {
+      for (const offset of [LAUNCH_MARK, LAUNCH_MARK + 3]) {
         const stripe = box('bridge-launch-mark', anchorPaint, avenueX + side * 0.78, DECK_HEIGHT + 0.025,
           z + face * offset, 0.2, 0.025, 2.4);
         stripe.rotation.y = face * side * Math.PI / 3;
       }
     }
-    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + 27.4, z, 20.6, 2.2, 4.1));
-    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + 32.3, z, 20.6, 1.3, 3.5));
+    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + TOWER_HEIGHT - 8.6, z, 20.6, 2.2, 4.1));
+    solids.push(box('bridge-crossbeam', steel, avenueX, DECK_HEIGHT + TOWER_HEIGHT - 3.7, z, 20.6, 1.3, 3.5));
   }
 
-  const spans = [[approachStart, 2.1], [piers[0], DECK_HEIGHT + 33], [piers[1], DECK_HEIGHT + 33], [approachEnd, 2.1]];
+  const spans = [[approachStart, 2.1], [piers[0], DECK_HEIGHT + TOWER_HEIGHT - 2], [piers[1], DECK_HEIGHT + TOWER_HEIGHT - 2], [approachEnd, 2.1]];
   const posts = [];
   for (const side of [-1, 1]) {
     const x = avenueX + side * 7.5;
     for (let i = 0; i < spans.length - 1; i++) {
       const [[z0, y0], [z1, y1]] = spans.slice(i, i + 2);
-      const sag = i === 1 ? 20 : 5;
+      const sag = i === 1 ? 28 : 5;
       const cable = t => new THREE.Vector3(x, THREE.MathUtils.lerp(y0, y1, t) - sag * 4 * t * (1 - t),
         THREE.MathUtils.lerp(z0, z1, t));
       const points = Array.from({ length: 17 }, (_, j) => cable(j / 16));
