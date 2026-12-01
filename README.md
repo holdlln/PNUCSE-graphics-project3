@@ -41,7 +41,7 @@ python -m http.server 8000 --bind 127.0.0.1
 
 대로 끝에서 교각이나 다리 케이블에 줄을 걸 수 있습니다. 다리 위에 착지하거나 맞은편 강변까지 건너갈 수 있고, 강물에 닿으면 첨탑으로 돌아옵니다.
 
-오른쪽 상단 **음원 선택**에서 프로젝트에 사용할 수 있는 MP3·M4A 등의 로컬 파일을 열면 게임 안에서 반복 재생됩니다. **Sunflower 듣기**는 공식 영상이 새 탭에서 열리는 링크입니다. [Post Malone & Swae Lee의 공식 영상](https://www.youtube.com/watch?v=ApXoWvfEYVU)
+`web-swing/local-media/sunflower.mp3`가 있으면 게임 화면을 처음 클릭할 때 배경음악이 시작됩니다. 이 로컬 음원 폴더는 Git에서 제외됩니다. 오른쪽 상단 **음원 선택**으로 다른 MP3·M4A를 이어서 재생할 수 있고, **Sunflower 듣기**로 공식 영상을 새 탭에서 열 수 있습니다. [Post Malone & Swae Lee의 공식 영상](https://www.youtube.com/watch?v=ApXoWvfEYVU)
 
 ## 주요 코드
 

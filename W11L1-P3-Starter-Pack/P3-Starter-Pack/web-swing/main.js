@@ -129,14 +129,18 @@ const musicStatus = document.getElementById('music-status');
 const music = new Audio();
 music.loop = true;
 music.volume = 0.22;
-let musicUrl = null;
-let musicName = '';
+music.preload = 'none';
+const defaultMusic = new URL('./local-media/sunflower.mp3', import.meta.url).href;
+let musicUrl = defaultMusic;
+let musicName = 'Sunflower · Post Malone & Swae Lee';
+music.src = musicUrl;
 
 function playMusic() {
   if (!musicUrl || !music.paused || music.error) return;
   const source = musicUrl;
   music.play().catch(error => {
     if (musicUrl === source && error.name === 'NotAllowedError') {
+      musicStatus.hidden = false;
       musicStatus.textContent = '게임 화면을 클릭해 재생';
     }
   });
@@ -147,7 +151,7 @@ musicFile.addEventListener('change', () => {
   const file = musicFile.files[0];
   if (!file) return;
   music.pause();
-  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  if (musicUrl?.startsWith('blob:')) URL.revokeObjectURL(musicUrl);
   musicUrl = URL.createObjectURL(file);
   musicName = file.name;
   music.src = musicUrl;
@@ -157,8 +161,18 @@ musicFile.addEventListener('change', () => {
   playMusic();
   canvas.focus({ preventScroll: true });
 });
-music.addEventListener('playing', () => { musicStatus.textContent = musicName; });
-music.addEventListener('error', () => { musicStatus.textContent = '재생할 수 없는 음원 파일'; });
+music.addEventListener('playing', () => {
+  musicStatus.hidden = false;
+  musicStatus.textContent = musicName;
+});
+music.addEventListener('error', () => {
+  if (musicUrl === defaultMusic) {
+    musicUrl = null;
+    musicStatus.hidden = true;
+  } else {
+    musicStatus.textContent = '재생할 수 없는 음원 파일';
+  }
+});
 canvas.addEventListener('pointerdown', playMusic);
 musicButton.disabled = false;
 
