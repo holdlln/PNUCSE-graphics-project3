@@ -1,5 +1,4 @@
 const COMMERCIAL = 'city-kit-commercial/';
-const SUBURBAN = 'city-kit-suburban/';
 const ROADS = 'city-kit-roads/';
 const TILE = 8;
 const CITY_MARGIN = 3 * TILE;
@@ -25,55 +24,36 @@ export const CITY_BOUNDS = {
   min: { x: STREET_X[0] - CITY_MARGIN, z: STREET_Z[0] - CITY_MARGIN },
   max: { x: STREET_X.at(-1) + CITY_MARGIN, z: STREET_Z.at(-1) + CITY_MARGIN },
 };
-const TOWER_HEIGHT_SCALE = 1.08;
-const towerProfiles = [
-  { variant: 'a', height: 47, scale: 0.85 },
-  { variant: 'b', height: 64, scale: 0.92 },
-  { variant: 'c', height: 56, scale: 0.82 },
-  { variant: 'd', height: 89, scale: 0.94 },
-  { variant: 'e', height: 73, scale: 0.89 },
-];
+const towerHeights = [51, 69, 60, 96, 79];
+const towerForms = ['terrace', 'exchange', 'glass'];
+const midriseForms = ['cornice', 'masonry', 'loft'];
 const facadePalettes = [
   ['#ffddc6', '#edb6ba', '#f7c9ad', '#d9b6c4', '#ffebd6'],
   ['#e0d8f8', '#b8cde9', '#d8bbdb', '#d9e8ee', '#e6c2e9'],
   ['#ffe1c4', '#c8e4da', '#ffeac9', '#eed0c3', '#c4d8e5'],
 ];
-const shopVariants = ['a', 'b', 'd', 'e', 'f', 'g', 'i', 'j', 'l', 'n'];
-const homeVariants = ['a', 'b', 'e', 'g', 'i', 'k', 'm', 'o', 'q', 's', 'u'];
-
-function tower(profile, pos, rotY = 0, paint) {
-  const { variant, height, scale } = profile;
-  return { model: COMMERCIAL + `building-skyscraper-${variant}.glb`, pos, rotY,
-    height: Math.round(height * TOWER_HEIGHT_SCALE), scale, paint };
-}
-
 function styleAt(x, z) {
   const seed = (Math.imul(x + 613, 73856093) ^ Math.imul(z + 331, 19349663)) >>> 0;
   const palette = facadePalettes[x < -72 ? 0 : z < -40 ? 1 : 2];
   return { seed, paint: palette[(seed >>> 12) % palette.length] };
 }
 
-function neighborhoodBuilding(pos, rotY, profile, paint, seed, tall) {
-  const [, , z] = pos;
-  const rank = seed % 10;
-  if (tall || rank >= 6) {
-    const building = tower(profile, pos, rotY, paint);
-    if (!tall && (seed >>> 4) % 3 === 0) building.form = (seed >>> 16) % 2 ? 'terrace' : 'exchange';
-    return building;
-  }
-  const house = rank < (z > 35 ? 4 : 3);
-  const variants = house ? homeVariants : shopVariants;
-  const variant = variants[(seed >>> 6) % variants.length];
+function urbanBuilding(pos, rotY, towerHeight, paint, seed, block, avenue) {
+  const [x, , z] = pos;
+  const downtown = Math.abs(x - AVENUE_X) < 125 && z > -155 && z < 200;
+  const tall = avenue || seed % 10 >= (downtown ? 3 : 6);
+  const forms = tall ? towerForms : midriseForms;
+  const width = Math.min(block.width - 2, avenue ? 16 + (seed % 3) : 22 + (seed % 8));
+  const depth = Math.min(block.depth - 2 - 2 * Math.abs(z - block.z), 19 + ((seed >>> 11) % 9));
   return {
-    model: (house ? SUBURBAN + 'building-type-' : COMMERCIAL + 'building-') + variant + '.glb',
-    pos, rotY, paint,
-    height: house ? 8 + ((seed >>> 10) % 6) : 17 + ((seed >>> 10) % 18),
-    scale: house ? 1.08 + ((seed >>> 16) % 4) * 0.08 : 1.10 + ((seed >>> 16) % 4) * 0.1,
+    form: forms[(seed >>> 6) % forms.length],
+    pos, rotY, paint, footprint: [width, depth],
+    height: tall ? towerHeight : 24 + ((seed >>> 10) % 22),
   };
 }
 
-function addGarden(props, x, z, width, depth, seed, plaza) {
-  const count = plaza ? 3 : 2;
+function addGarden(props, x, z, width, depth, seed) {
+  const count = 3;
   for (let i = 0; i < count; i++) {
     const angle = ((seed % 628) / 100) + i * (Math.PI * 2 / count);
     const model = i % 2 === 0 ? 'tree_tall.glb' : 'tree_default.glb';
@@ -150,7 +130,7 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       const { seed, paint } = styleAt(centerX, centerZ);
       if (flightPlazas.has(`${Math.abs(centerX)},${Math.abs(centerZ)}`)) {
         block.garden = true;
-        addGarden(props, centerX, centerZ, block.width, block.depth, seed, true);
+        addGarden(props, centerX, centerZ, block.width, block.depth, seed);
         continue;
       }
       // Keep the sides of each block open. Stagger the two rows of avenue anchors along Z.
@@ -159,18 +139,13 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
         if (left === AVENUE_X) side = 1;
         else if (right === AVENUE_X) side = -1;
       }
-      const profile = towerProfiles[(column + 3 * row) % towerProfiles.length];
-      const placement = side ? { ...profile, height: Math.max(profile.height, 73) } : profile;
+      const height = towerHeights[(column + 3 * row) % towerHeights.length];
       const x = side ? AVENUE_X + side * AVENUE_TOWER_OFFSET : centerX;
       const stagger = Math.min(11, (south - north) / 2 - 12);
       const z = centerZ + side * stagger;
       const heading = side ? (column + row) % 4 : (seed >>> 18) % 4;
-      const building = neighborhoodBuilding([x, 0, z], 90 * heading, placement, paint, seed, side !== 0);
-      props.push(building);
-      if (building.model.startsWith(SUBURBAN)) {
-        block.garden = true;
-        addGarden(props, centerX, centerZ, block.width, block.depth, seed, false);
-      }
+      props.push(urbanBuilding([x, 0, z], 90 * heading, side ? Math.max(height, 79) : height,
+        paint, seed, block, side !== 0));
     }
   }
 }
@@ -187,19 +162,19 @@ function createAvenueSidewalks() {
 }
 
 export function createDistrict(starterProps) {
-  let buildingIndex = 0;
   const props = starterProps.flatMap((prop) => {
     if (starterRoads.has(prop.model)) return [];
     if (!prop.model.includes('/building-')) return [prop];
-    const profile = towerProfiles[buildingIndex++ % towerProfiles.length];
     const [x, , z] = prop.pos;
     if (openStarterLots.has(`${x},${z}`)) return [];
-    // The old commercial row has an 8 m spacing; keep its footprints within their lots.
     const { seed, paint } = styleAt(x, z);
-    if (prop.model.startsWith(SUBURBAN)) {
-      return [{ ...prop, height: 8 + ((seed >>> 12) % 4), paint }];
-    }
-    return [tower({ ...profile, height: profile.height - 12, scale: 0.64 }, prop.pos, prop.rotY, paint)];
+    const compact = prop.model.startsWith(COMMERCIAL);
+    return [{
+      form: compact ? 'exchange' : midriseForms[seed % midriseForms.length],
+      pos: prop.pos, rotY: prop.rotY, paint,
+      height: (compact ? 42 : 28) + ((seed >>> 12) % 17),
+      footprint: compact ? [9.8, 9.4] : [12.4, 11.2],
+    }];
   });
 
   const blocks = [];
@@ -207,8 +182,12 @@ export function createDistrict(starterProps) {
     placeBlocks(props, blocks, streets, { outerOnly: true });
   }
   placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1 });
-  props.push(tower(towerProfiles[4], [AVENUE_X - AVENUE_TOWER_OFFSET, 0, 51], 0, '#ffd4ba'),
-    tower(towerProfiles[3], [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 51], 90, '#e2cbec'));
+  props.push(
+    { form: 'terrace', pos: [AVENUE_X - AVENUE_TOWER_OFFSET, 0, 51], rotY: 0, height: 79,
+      footprint: [17, 18], paint: '#ffd4ba' },
+    { form: 'glass', pos: [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 51], rotY: 90, height: 96,
+      footprint: [17, 18], paint: '#e2cbec' },
+  );
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
 }

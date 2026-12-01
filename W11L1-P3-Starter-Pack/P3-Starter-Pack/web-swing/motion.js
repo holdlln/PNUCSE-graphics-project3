@@ -49,12 +49,14 @@ export class WebMotion {
     this.spawn = spawn.clone();
     this.webRoute = new WebRoute(buildings, buildingIndex);
     this.visibilityIndex = visibilityIndex ?? this.webRoute.index;
-    this.colliders = buildings.map(({ bounds }) => {
-      const box = bounds.clone().expandByVector(new Vector3(0.33, 0, 0.33));
-      box.min.y -= 0.65;
-      box.max.y += TORSO_HEIGHT;
-      return box;
-    });
+    const clearance = new Vector3(0.33, 0, 0.33);
+    this.colliders = buildings.flatMap(({ bounds, collisionBounds = [bounds] }) =>
+      collisionBounds.map((section) => {
+        const box = section.clone().expandByVector(clearance);
+        box.min.y -= 0.65;
+        box.max.y += TORSO_HEIGHT;
+        return box;
+      }));
     this.playBounds = playBounds;
     this.position = new Vector3();
     this.previousPosition = new Vector3();

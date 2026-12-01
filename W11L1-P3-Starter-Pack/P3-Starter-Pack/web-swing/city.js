@@ -109,17 +109,19 @@ export async function loadCity(scene, renderer) {
   const place = modelPlacer(scene, data.kitScale);
   const architecture = createArchitecture();
   const loadedProps = Promise.all(props.map(async (desc) => {
-    const obj = desc.form ? architecture.get(desc.form).clone() : (await place(desc)).obj;
-    if (desc.form) {
+    const design = architecture.get(desc.form);
+    const obj = design ? design.mesh.clone() : (await place(desc)).obj;
+    if (design) {
       obj.name = `building-${desc.form}`;
       obj.position.set(...desc.pos);
-      obj.rotation.y = THREE.MathUtils.degToRad(desc.rotY);
-    }
-    if (desc.height) {
-      const bounds = new THREE.Box3().setFromObject(obj);
-      obj.scale.y *= desc.height / (bounds.max.y - bounds.min.y);
+      const rotation = desc.rotY ?? 0;
+      const [width, depth] = desc.footprint;
+      const quarterTurn = Math.abs(rotation % 180) === 90;
+      obj.rotation.y = THREE.MathUtils.degToRad(rotation);
+      obj.scale.set(quarterTurn ? depth : width, desc.height, quarterTurn ? width : depth);
     }
     const surface = meshSurface(obj, obj.name);
+    if (design) surface.collisionBounds = design.sections.map(box => box.clone().applyMatrix4(obj.matrixWorld));
     if (desc.height || desc.scenery) queueInstances(batches, obj, true, desc.paint);
     return { desc, surface };
   }));

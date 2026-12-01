@@ -3,60 +3,116 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const designs = {
   terrace: {
-    tiers: [[0, 0.27, 14, 12], [0.27, 0.66, 11.2, 9], [0.66, 0.94, 8.8, 7.8], [0.94, 1, 4.4, 4]],
-    wall: '#b48783', trim: '#e0b1a0', glass: '#4b506f', reflection: '#817a9b',
+    tiers: [[0, 0.23, 1, 1], [0.23, 0.62, 0.86, 0.82], [0.62, 0.86, 0.69, 0.7],
+      [0.86, 0.96, 0.53, 0.52], [0.96, 1, 0.31, 0.36]],
+    wall: '#a77367', trim: '#cda690', glass: '#51485e', reflection: '#9a7e8d',
+    roof: '#62515d', floors: 22, bays: 9,
   },
   exchange: {
-    tiers: [[0, 0.18, 15, 10.6], [0.18, 0.91, 12.2, 9.2], [0.91, 0.97, 9.8, 7.4], [0.97, 1, 6.4, 4.4]],
-    wall: '#b8a9c5', trim: '#ede2dd', glass: '#3b516e', reflection: '#6b8e9b',
+    tiers: [[0, 0.22, 1, 1], [0.22, 0.82, 0.87, 0.78], [0.82, 0.96, 0.7, 0.68],
+      [0.96, 1, 0.46, 0.38]],
+    wall: '#c1ad9c', trim: '#f0d7bc', glass: '#48516d', reflection: '#8c9ab0',
+    roof: '#716476', floors: 21, bays: 8,
+  },
+  glass: {
+    tiers: [[0, 0.15, 1, 1], [0.15, 0.91, 0.88, 0.76, 0.035, 0.04],
+      [0.91, 0.98, 0.74, 0.67, 0.035, 0.04], [0.98, 1, 0.38, 0.3, 0.035, 0.04]],
+    wall: '#7f93a5', trim: '#b6bbc8', glass: '#355568', reflection: '#8ab6bf',
+    roof: '#556477', floors: 23, bays: 10,
+  },
+  cornice: {
+    tiers: [[0, 0.82, 0.97, 0.97], [0.82, 0.9, 1, 1], [0.9, 1, 0.62, 0.56, -0.1, 0.08]],
+    wall: '#af776e', trim: '#dfad97', glass: '#4c465c', reflection: '#977d96',
+    roof: '#6d5666', floors: 11, bays: 8,
+  },
+  masonry: {
+    tiers: [[0, 0.16, 1, 1], [0.16, 0.86, 0.92, 0.92], [0.86, 0.93, 0.98, 0.98],
+      [0.93, 1, 0.6, 0.46, 0.1, -0.1]],
+    wall: '#b7a4b2', trim: '#e0c8c3', glass: '#554a66', reflection: '#9b97b3',
+    roof: '#66586d', floors: 13, bays: 9,
+  },
+  loft: {
+    tiers: [[0, 0.57, 1, 1], [0.57, 0.9, 0.74, 0.82, -0.09, 0], [0.9, 1, 0.37, 0.44, -0.09, 0]],
+    wall: '#9d7d86', trim: '#d4a89c', glass: '#423951', reflection: '#8b839e',
+    roof: '#5e5064', floors: 10, bays: 7,
   },
 };
 
-function paintFacade({ wall, trim, glass, reflection }, seed) {
+function createFacadeLayer() {
   const image = document.createElement('canvas');
-  image.width = 128;
-  image.height = 256;
-  const paint = image.getContext('2d');
-  paint.fillStyle = wall;
-  paint.fillRect(0, 0, 128, 256);
-  paint.fillStyle = '#605369';
-  paint.fillRect(0, 0, 128, 6);
-  for (let floor = 0; floor < 13; floor++) {
-    const y = 10 + floor * 18;
+  image.width = 256;
+  image.height = 512;
+  return image.getContext('2d');
+}
+
+function paintFacades({ wall, trim, glass, reflection, roof, floors, bays }, seed) {
+  const paint = createFacadeLayer();
+  const glow = createFacadeLayer();
+  const gradient = paint.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, trim);
+  gradient.addColorStop(0.56, wall);
+  gradient.addColorStop(1, roof);
+  paint.fillStyle = gradient;
+  paint.fillRect(0, 0, 256, 512);
+  paint.fillStyle = roof;
+  paint.fillRect(0, 0, 256, 12);
+  glow.fillStyle = '#000000';
+  glow.fillRect(0, 0, 256, 512);
+
+  const storey = 482 / floors;
+  const bayWidth = 236 / bays;
+  for (let floor = 0; floor < floors; floor++) {
+    const y = 16 + floor * storey;
     paint.fillStyle = trim;
-    paint.fillRect(0, y + 14, 128, 2);
-    for (let bay = 0; bay < 6; bay++) {
-      const x = 7 + bay * 20;
+    paint.fillRect(0, y + storey - 3, 256, 2);
+    for (let bay = 0; bay < bays; bay++) {
+      const x = 10 + bay * bayWidth;
+      const w = bayWidth * 0.69;
+      const h = storey * 0.66;
       const lit = (floor * 13 + bay * 7 + seed) % 23 < 4;
       paint.fillStyle = glass;
-      paint.fillRect(x - 1, y - 1, 15, 14);
-      paint.fillStyle = lit ? '#f7bd89' : reflection;
-      paint.fillRect(x, y, 13, 11);
-      paint.fillStyle = lit ? '#ffdab4' : glass;
-      paint.fillRect(x, y + 5, 13, 5);
-      paint.fillRect(x + 6, y, 1, 11);
+      paint.fillRect(x, y + 1, w, h);
+      paint.fillStyle = lit ? '#f5bd91' : reflection;
+      paint.fillRect(x + 2, y + 3, w - 4, h * 0.64);
+      paint.fillStyle = lit ? '#ffddb0' : glass;
+      paint.fillRect(x + 2, y + 3 + h * 0.37, w - 4, h * 0.36);
+      paint.fillStyle = trim;
+      paint.fillRect(x + w * 0.48, y + 2, 1, h - 2);
+      if (lit) {
+        glow.fillStyle = '#ff9c62';
+        glow.fillRect(x + 2, y + 3, w - 4, h - 3);
+      }
     }
   }
-  const texture = new CanvasTexture(image);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
+
+  const map = new CanvasTexture(paint.canvas);
+  const emissiveMap = new CanvasTexture(glow.canvas);
+  map.colorSpace = emissiveMap.colorSpace = SRGBColorSpace;
+  return { map, emissiveMap };
 }
 
 export function createArchitecture() {
   const models = new Map();
   for (const [index, [name, design]] of Object.entries(designs).entries()) {
-    const tiers = design.tiers.map(([bottom, top, width, depth]) => {
-      const geometry = new BoxGeometry(width, top - bottom, depth).translate(0, (bottom + top) / 2, 0);
+    const tiers = design.tiers.map(([bottom, top, width, depth, x = 0, z = 0]) => {
+      const geometry = new BoxGeometry(width, top - bottom, depth).translate(x, (bottom + top) / 2, z);
       const uv = geometry.getAttribute('uv');
       for (let i = 0; i < uv.count; i++) {
-        // Sample the dark roof swatch for top/bottom, and align the facade stories.
+        // Sample the roof swatch for top/bottom and align the facade stories.
         const roof = i >= 8 && i < 16;
         uv.setY(i, roof ? 0.99 : 0.025 + (bottom + uv.getY(i) * (top - bottom)) * 0.947);
       }
+      geometry.computeBoundingBox();
       return geometry;
     });
-    const facade = new MeshStandardMaterial({ map: paintFacade(design, index * 3), roughness: 0.86 });
-    models.set(name, new Mesh(mergeGeometries(tiers), facade));
+    const facade = new MeshStandardMaterial({
+      ...paintFacades(design, index * 3),
+      emissive: '#ffd5b4', emissiveIntensity: 0.23, roughness: 0.82,
+    });
+    models.set(name, {
+      mesh: new Mesh(mergeGeometries(tiers), facade),
+      sections: tiers.map(geometry => geometry.boundingBox),
+    });
     tiers.forEach(geometry => geometry.dispose());
   }
   return models;
