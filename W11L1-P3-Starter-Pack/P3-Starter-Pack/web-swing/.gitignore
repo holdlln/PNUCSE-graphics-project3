@@ -1,1 +1,3 @@
-/local-media/
+/local-media/*
+# The web-shooter sound is our own recording and ships with the game.
+!/local-media/web-shoot.mp3
