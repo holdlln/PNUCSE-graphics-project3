@@ -4,8 +4,8 @@ const TILE = 8;
 const CITY_MARGIN = 3 * TILE;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
-const AVENUE_TOWER_OFFSET = 20;
-const OUTER_BLOCK_SPANS = [40, 40, 40, 40, 40, 40, 40, 24];
+const AVENUE_TOWER_OFFSET = 22;
+const OUTER_BLOCK_SPANS = [48, 40, 48, 40, 48, 40, 48, 24];
 const AVENUE_BLOCK_SPAN = 48;
 const AVENUE_EXTENSION_ROWS = 0;
 const streetRings = [{
@@ -69,8 +69,12 @@ const openStarterLots = new Set([
   '-48,27', '-12,27', '12,27', '48,27',
   '-36,0', '36,0',
 ]);
-// Repeat six plazas in each quadrant to leave open turning space away from the avenue.
-const flightPlazas = new Set(['124,84', '164,164', '244,124', '284,244', '324,324', '396,396']);
+// Locate plazas by block so they move with the outer streets when spacing changes.
+const plazaBlocks = [[1, 0], [2, 2], [4, 1], [5, 4], [6, 6], [8, 8]];
+const outerStreets = [streetRings[0].x.at(-2), ...streetRings.map(({ x }) => x.at(-1))];
+const outerBlockCenters = outerStreets.slice(0, -1).map((start, i) => (start + outerStreets[i + 1]) / 2);
+const flightPlazas = new Set(plazaBlocks
+  .map(([column, row]) => `${outerBlockCenters[column]},${outerBlockCenters[row]}`));
 
 function createStreets(props) {
   const oldCrosswalks = new Map(props.filter(({ model }) => model === crosswalk)
