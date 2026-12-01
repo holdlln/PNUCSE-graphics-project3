@@ -5,32 +5,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>스파이더맨 - 웹스윙 시뮬레이션</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=44">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Oxanium:wght@600;800&display=swap">
+  <link rel="stylesheet" href="./style.css?v=45">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=44",
-        "./city.js": "./city.js?v=44",
-        "./district.js": "./district.js?v=44",
-        "./motion.js": "./motion.js?v=44",
-        "./surfaces.js": "./surfaces.js?v=44",
-        "./landmark.js": "./landmark.js?v=44",
-        "./web-route.js": "./web-route.js?v=44",
-        "./sunset.js": "./sunset.js?v=44",
-        "./architecture.js": "./architecture.js?v=44",
-        "./waterfront.js": "./waterfront.js?v=44"
+        "./main.js": "./main.js?v=45",
+        "./city.js": "./city.js?v=45",
+        "./district.js": "./district.js?v=45",
+        "./motion.js": "./motion.js?v=45",
+        "./surfaces.js": "./surfaces.js?v=45",
+        "./landmark.js": "./landmark.js?v=45",
+        "./web-route.js": "./web-route.js?v=45",
+        "./sunset.js": "./sunset.js?v=45",
+        "./architecture.js": "./architecture.js?v=45",
+        "./waterfront.js": "./waterfront.js?v=45"
       }
     }
   </script>
 </head>
 <body>
   <main id="viewport" aria-label="스타터팩 도시 3D 장면"></main>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="loading" aria-hidden="true">
+    <div class="loading-card">
+      <svg class="loading-web" viewBox="0 0 100 100">
+        <g fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="50" cy="50" r="12"/><circle cx="50" cy="50" r="26"/><circle cx="50" cy="50" r="40"/>
+          <path d="M50 4v92M4 50h92M17 17l66 66M83 17L17 83"/>
+        </g>
+      </svg>
+      <p class="loading-kicker">WEB-SWING SIMULATION</p>
+      <p class="loading-title">스파이더맨</p>
+      <div class="loading-bar"><span></span></div>
+      <p class="loading-tip">TIP · 표면을 조준하고 <kbd>E</kbd>를 눌러 줄을 거세요</p>
+    </div>
+  </div>
   <div class="top-hud">
     <header>
-      <h1>스파이더맨 - 웹스윙 시뮬레이션</h1>
+      <p class="kicker">WEB-SWING SIMULATION</p>
+      <h1>스파이더맨</h1>
       <div class="state-row">
         <p id="status" role="status">로딩 중</p>
         <span id="status-value" aria-hidden="true" hidden></span>
@@ -48,15 +67,23 @@
   <div id="cursor" hidden aria-hidden="true"></div>
   <div class="bottom-hud">
     <aside class="controls" aria-label="조작 안내">
+      <p class="controls-title">CONTROLS</p>
       <p><span><kbd>E</kbd> 눌러 걸기 · 놓아 풀기</span><span><kbd>Shift</kbd> 감기</span></p>
       <p><span><kbd>WASD</kbd> 이동</span><span><kbd>Space</kbd> 점프·벽 킥</span><span><kbd>F</kbd> 급강하</span></p>
       <p><span><kbd>Q</kbd> 두 번째 줄</span><span><kbd>S</kbd> 당기기</span><span><kbd>R</kbd> 복귀</span></p>
       <p><span><kbd>클릭</kbd> 시점 잠금</span><span><kbd>Esc</kbd> 해제</span><span><kbd>M</kbd> 음소거</span></p>
     </aside>
-    <div id="speedometer" aria-hidden="true"><span id="speed">0</span> <small>km/h</small></div>
+    <div id="speedometer" aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        <circle class="gauge-track" cx="50" cy="50" r="42" pathLength="100"/>
+        <circle class="gauge-fill" cx="50" cy="50" r="42" pathLength="100"/>
+      </svg>
+      <div class="gauge-readout"><span id="speed">0</span><small>KM/H</small></div>
+    </div>
   </div>
   <script type="module">
     import('./main.js').catch((error) => {
+      document.body.dataset.ready = 'failed';
       document.getElementById('status').textContent = '로드 실패';
       document.getElementById('aim').textContent = error.message;
       console.error(error);

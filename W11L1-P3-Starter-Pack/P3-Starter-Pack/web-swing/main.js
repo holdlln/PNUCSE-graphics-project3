@@ -12,6 +12,8 @@ const statusValue = document.getElementById('status-value');
 const aimLabel = document.getElementById('aim');
 const cursor = document.getElementById('cursor');
 const speedLabel = document.getElementById('speed');
+const speedometer = document.getElementById('speedometer');
+const GAUGE_MAX_KMH = 160;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
@@ -455,7 +457,12 @@ function showHUD(reeling) {
   if (!document.hasFocus()) hint = '화면 클릭 · 조작 계속';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
   const speed = String(Math.round(motion.velocity.length() * 3.6));
-  if (speedLabel.textContent !== speed) speedLabel.textContent = speed;
+  if (speedLabel.textContent !== speed) {
+    speedLabel.textContent = speed;
+    const ratio = Math.min(1, Number(speed) / GAUGE_MAX_KMH);
+    speedometer.style.setProperty('--speed-ratio', ratio.toFixed(3));
+    speedometer.dataset.hot = String(ratio > 0.6);
+  }
 }
 
 let accumulator = 0;
@@ -474,6 +481,7 @@ function reset() {
 
 reset();
 ready = true;
+document.body.dataset.ready = 'true';
 cursor.hidden = false;
 if (keys.has('KeyE')) fireWeb();
 
