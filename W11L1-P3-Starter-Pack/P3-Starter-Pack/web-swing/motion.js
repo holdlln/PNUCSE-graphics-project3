@@ -9,8 +9,8 @@ const GRAVITY = 21;
 const MAX_SPEED = 36;
 const DIVE_GRAVITY = 48;
 const DIVE_SPEED = 56;
-const SLING_STRETCH = 8;
-const SLING_PULL_SPEED = 8;
+const SLING_STRETCH = 16;
+const SLING_PULL_SPEED = 11;
 const MAX_REEL_SPEED = 30;
 const REEL_ACCELERATION = 110;
 const MIN_FREE_WEB_LENGTH = 0.32;
@@ -113,8 +113,6 @@ export class WebMotion {
       anchor: point.clone(),
       origin: this.position.clone(),
       direction: direction.normalize(),
-      firstLimit: this.position.distanceTo(this.anchor) + SLING_STRETCH,
-      secondLimit: this.position.distanceTo(point) + SLING_STRETCH,
       charge: 0,
     };
     this.webRoute.clear();
@@ -129,9 +127,10 @@ export class WebMotion {
 
   launchSlingshot() {
     const sling = this.slingshot;
-    if (!sling || sling.charge < 0.12) return false;
-    const launchSpeed = 22 + sling.charge * 52;
-    const lift = 11 + sling.charge * 12;
+    if (!sling || sling.charge * SLING_STRETCH < 1) return false;
+    const power = sling.charge * (2 - sling.charge);
+    const launchSpeed = 22 + power * 68;
+    const lift = 11 + power * 20;
     this.velocity.multiplyScalar(0.2).addScaledVector(sling.direction, launchSpeed);
     this.velocity.y = Math.max(lift, this.velocity.y + lift);
     this.speedBonus = Math.max(0, this.velocity.length() - MAX_SPEED);
@@ -206,8 +205,12 @@ export class WebMotion {
 
     if (sling) {
       this.reelSpeed = 0;
-      this.constrainWeb(this.anchor, sling.firstLimit, 0);
-      this.constrainWeb(sling.anchor, sling.secondLimit, 0);
+      // Extend both webs along the pull axis so extra travel does not become free fall.
+      const stretch = this.delta.subVectors(sling.origin, this.target).dot(sling.direction);
+      const pullback = Math.max(0, Math.min(SLING_STRETCH, stretch));
+      this.delta.copy(sling.origin).addScaledVector(sling.direction, -pullback);
+      this.constrainWeb(this.anchor, this.delta.distanceTo(this.anchor), 0);
+      this.constrainWeb(sling.anchor, this.delta.distanceTo(sling.anchor), 0);
     } else if (this.anchor) {
       // Ramp the shortening rate so that reeling feeds inward speed smoothly.
       this.reelSpeed = reel ? Math.min(this.reelSpeed + REEL_ACCELERATION * dt, MAX_REEL_SPEED) : 0;
