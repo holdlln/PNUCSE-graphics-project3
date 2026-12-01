@@ -1,7 +1,7 @@
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 
 export const DUSK_HAZE = '#eab185';
-export const SUNSET_DIRECTION = new Vector3(-0.33, -0.022, 1).normalize();
+export const SUNSET_DIRECTION = new Vector3(-0.23, 0.092, 1).normalize();
 
 export function createSunsetSky() {
   const sky = new Mesh(new SphereGeometry(1, 40, 24), new ShaderMaterial({
@@ -52,9 +52,10 @@ export function createSunsetSky() {
         color = mix(color, zenith, smoothstep(0.17, 0.85, height));
 
         float facing = max(0.0, dot(direction, sunDirection));
-        color = mix(color, sunlight, pow(facing, 22.0) * 0.36);
+        color = mix(color, sunlight, pow(facing, 18.0) * 0.58);
+        color = mix(color, vec3(1.0, 0.83, 0.55), pow(facing, 104.0) * 0.34);
         float disk = smoothstep(0.99928, 0.99953, facing);
-        color = mix(color, sunlight, disk * 0.9);
+        color = mix(color, vec3(1.0, 0.94, 0.81), disk);
 
         float clouds = 0.48 * cloudRibbon(angle, height, -0.073, 3.1);
         clouds += cloudRibbon(angle, height, 0.037, 2.7);

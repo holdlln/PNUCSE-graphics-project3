@@ -54,6 +54,7 @@ addEventListener('mousemove', (event) => {
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('keydown', (event) => {
+  if (event.target.closest?.('#music-controls')) return;
   if (isWebKey(event)) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
@@ -95,7 +96,7 @@ function resize() {
 resize();
 addEventListener('resize', resize);
 
-const { character, spawn, buildings, surfaces, playBounds, viewDistance } = await loadCity(scene, renderer);
+const { character, spawn, buildings, surfaces, playBounds, updateWater, viewDistance } = await loadCity(scene, renderer);
 const buildingIndex = new SurfaceIndex(buildings);
 const targetIndex = new SurfaceIndex(surfaces);
 camera.far = viewDistance;
@@ -121,6 +122,45 @@ const heading = new THREE.Vector3();
 
 const sound = new Sound(scene);
 sound.load().catch((error) => console.warn('효과음 로드 실패', error));
+
+const musicButton = document.getElementById('music-button');
+const musicFile = document.getElementById('music-file');
+const musicStatus = document.getElementById('music-status');
+const music = new Audio();
+music.loop = true;
+music.volume = 0.22;
+let musicUrl = null;
+let musicName = '';
+
+function playMusic() {
+  if (!musicUrl || !music.paused || music.error) return;
+  const source = musicUrl;
+  music.play().catch(error => {
+    if (musicUrl === source && error.name === 'NotAllowedError') {
+      musicStatus.textContent = '게임 화면을 클릭해 재생';
+    }
+  });
+}
+
+musicButton.addEventListener('click', () => musicFile.click());
+musicFile.addEventListener('change', () => {
+  const file = musicFile.files[0];
+  if (!file) return;
+  music.pause();
+  if (musicUrl) URL.revokeObjectURL(musicUrl);
+  musicUrl = URL.createObjectURL(file);
+  musicName = file.name;
+  music.src = musicUrl;
+  musicFile.value = '';
+  musicStatus.hidden = false;
+  musicStatus.textContent = musicName;
+  playMusic();
+  canvas.focus({ preventScroll: true });
+});
+music.addEventListener('playing', () => { musicStatus.textContent = musicName; });
+music.addEventListener('error', () => { musicStatus.textContent = '재생할 수 없는 음원 파일'; });
+canvas.addEventListener('pointerdown', playMusic);
+musicButton.disabled = false;
 
 const segmentCount = 10;
 const ropeCapacity = segmentCount + MAX_WEB_BENDS;
@@ -363,6 +403,7 @@ function handleAction(key) {
   if (key === 'KeyF') motion.startDive();
   if (key === 'KeyM') {
     sound.toggleMute();
+    music.muted = sound.muted;
     showNotice(sound.muted ? '음소거 켜짐' : '음소거 꺼짐');
   }
   if (key === 'KeyC') {
@@ -522,9 +563,15 @@ renderer.setAnimationLoop((time) => {
   const reeling = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const abilities = { charge: keys.has('KeyS') };
   const wasGrounded = motion.grounded;
+  updateWater(dt);
   while (accumulator + 1e-10 >= STEP) {
     motion.step(STEP, move, reeling, abilities);
     accumulator -= STEP;
+    if (motion.position.y - TORSO_HEIGHT <= playBounds.river.level) {
+      reset();
+      showNotice('강에 닿아 첨탑으로 복귀했어요.');
+      break;
+    }
   }
   renderPosition.lerpVectors(motion.previousPosition, motion.position, Math.max(0, accumulator / STEP));
   if (!wasGrounded && motion.grounded) sound.play('step_hard');

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { modelPlacer } from '../web/models.js';
-import { CITY_BOUNDS, createDistrict } from './district.js';
+import { AVENUE_X, CITY_BOUNDS, createDistrict } from './district.js';
 import { createLandmark } from './landmark.js';
 import { createArchitecture } from './architecture.js';
-import { createSunsetSky, DUSK_HAZE } from './sunset.js';
+import { createSunsetSky, DUSK_HAZE, SUNSET_DIRECTION } from './sunset.js';
+import { createWaterfront } from './waterfront.js';
 import { meshSurface } from './surfaces.js';
 import { TORSO_HEIGHT } from './motion.js';
 
@@ -58,10 +59,10 @@ export async function loadCity(scene, renderer) {
   hdr.dispose();
   pmrem.dispose();
 
-  const sun = new THREE.DirectionalLight('#ffdfbf', 2.55);
+  const sun = new THREE.DirectionalLight('#ffd2a5', 2.75);
   const twilight = new THREE.HemisphereLight('#f0ece6', '#858991', 1.0);
   sun.target.position.set(centerX, 0, centerZ);
-  sun.position.set(centerX - citySpan * 0.5, citySpan * 0.46, centerZ + citySpan * 0.67);
+  sun.position.copy(sun.target.position).addScaledVector(SUNSET_DIRECTION, citySpan);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.025;
@@ -81,6 +82,7 @@ export async function loadCity(scene, renderer) {
   scene.add(ground);
 
   const { props, streets, blocks, avenueSidewalks, landmarkPosition } = createDistrict(data.props);
+  const waterfront = createWaterfront(scene, CITY_BOUNDS, AVENUE_X);
   const pavement = new THREE.MeshStandardMaterial({
     color: '#b2b4b3', roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
@@ -107,7 +109,7 @@ export async function loadCity(scene, renderer) {
 
   const place = modelPlacer(scene, data.kitScale);
   const architecture = createArchitecture();
-  const loadedProps = Promise.all(props.map(async (desc) => {
+  const loadedProps = Promise.all([...props, ...waterfront.props].map(async (desc) => {
     const design = architecture.get(desc.form);
     const obj = design ? design.mesh.clone() : (await place(desc)).obj;
     if (design) {
@@ -144,10 +146,15 @@ export async function loadCity(scene, renderer) {
   // Separate the setbacks so their roofs remain walkable around the narrower tiers.
   const landmarkSurfaces = solids.map((mesh) => meshSurface(mesh, model.name));
   const spawn = spawnFeet.clone().add(new THREE.Vector3(0, TORSO_HEIGHT, 0));
-  const buildings = [...loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface), ...landmarkSurfaces];
-  const surfaces = [...loaded.map(({ surface }) => surface), ...landmarkSurfaces, ...streetSurfaces, ...blockSurfaces, ...avenueSurfaces,
-    meshSurface(ground, 'ground')];
-  const playBounds = { min: { x: min.x + 0.5, z: min.z + 0.5 }, max: { x: max.x - 0.5, z: max.z - 0.5 } };
-  return { character, spawn, buildings, surfaces, playBounds,
-    viewDistance: Math.hypot(width, depth) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
+  const bridgeSolids = waterfront.solids.map(mesh => meshSurface(mesh, mesh.name));
+  const shoreline = waterfront.surfaces.map(mesh => meshSurface(mesh, mesh.name));
+  const buildings = [...loaded.filter(({ desc }) => desc.height).map(({ surface }) => surface),
+    ...landmarkSurfaces, ...bridgeSolids];
+  const surfaces = [...loaded.map(({ surface }) => surface), ...landmarkSurfaces, ...bridgeSolids,
+    ...shoreline, ...streetSurfaces, ...blockSurfaces, ...avenueSurfaces, meshSurface(ground, 'ground')];
+  const { river } = waterfront;
+  const playBounds = { min: { x: min.x + 0.5, z: min.z + 0.5 },
+    max: { x: max.x - 0.5, z: river.end - 0.5 }, river };
+  return { character, spawn, buildings, surfaces, playBounds, updateWater: waterfront.update,
+    viewDistance: Math.hypot(width, river.end - min.z) + Math.max(...buildings.map(({ bounds }) => bounds.max.y)) + 30 };
 }

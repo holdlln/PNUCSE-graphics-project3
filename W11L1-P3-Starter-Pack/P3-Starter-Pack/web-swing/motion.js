@@ -248,7 +248,12 @@ export class WebMotion {
       let contact = null;
       if (remaining.y < 0) {
         const groundTime = (TORSO_HEIGHT - this.position.y) / remaining.y;
-        if (groundTime <= 1) contact = { time: Math.max(0, groundTime), axis: 'y', sign: 1 };
+        const time = Math.max(0, groundTime);
+        const landZ = this.position.z + remaining.z * time;
+        const river = this.playBounds.river;
+        if (time <= 1 && (!river || landZ <= river.near || landZ >= river.far)) {
+          contact = { time, axis: 'y', sign: 1 };
+        }
       }
       for (const axis of ['x', 'z']) {
         if (!remaining[axis]) continue;

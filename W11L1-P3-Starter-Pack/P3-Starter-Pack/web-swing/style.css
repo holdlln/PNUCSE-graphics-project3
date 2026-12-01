@@ -1,6 +1,6 @@
 :root {
   color: #f3f8fc;
-  background: #dfa6bc;
+  background: #eab185;
   font-family: system-ui, "Malgun Gothic", sans-serif;
   --muted: #e1d2e3;
   --panel: #241b34eb;
@@ -32,6 +32,28 @@ aside kbd:not(:first-child) { margin-left: 6px; }
 #speedometer { right: 18px; bottom: 18px; min-width: 112px; text-align: right; font-variant-numeric: tabular-nums; }
 #speed { font-size: 29px; font-weight: 700; }
 #speedometer small { color: var(--muted); }
+#music-controls {
+  position: fixed;
+  z-index: 2;
+  right: 18px;
+  top: 18px;
+  max-width: calc(100vw - 36px);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 12px;
+}
+#music-controls button {
+  font: inherit;
+  color: inherit;
+  background: #554660;
+  border: 1px solid #857394;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+#music-controls a { margin-left: 6px; color: var(--cyan); }
+#music-status { max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #cursor {
   position: fixed;
   z-index: 3;
@@ -58,4 +80,5 @@ aside kbd:not(:first-child) { margin-left: 6px; }
 #cursor[data-aim="miss"] { border: 2px dashed #c9d2de; color: #c9d2de; }
 @media (max-width: 660px) {
   #speedometer { bottom: 155px; }
+  #music-controls { top: 130px; }
 }

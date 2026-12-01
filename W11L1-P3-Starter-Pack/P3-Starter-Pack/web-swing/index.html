@@ -5,22 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>스파이더맨 - 웹스윙 시뮬레이션</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./style.css?v=37">
+  <link rel="stylesheet" href="./style.css?v=38">
   <!-- Version the local modules together so the HUD and controls load the same release. -->
   <script type="importmap">
     {
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-        "./main.js": "./main.js?v=37",
-        "./city.js": "./city.js?v=37",
-        "./district.js": "./district.js?v=37",
-        "./motion.js": "./motion.js?v=37",
-        "./surfaces.js": "./surfaces.js?v=37",
-        "./landmark.js": "./landmark.js?v=37",
-        "./web-route.js": "./web-route.js?v=37",
-        "./sunset.js": "./sunset.js?v=37",
-        "./architecture.js": "./architecture.js?v=37"
+        "./main.js": "./main.js?v=38",
+        "./city.js": "./city.js?v=38",
+        "./district.js": "./district.js?v=38",
+        "./motion.js": "./motion.js?v=38",
+        "./surfaces.js": "./surfaces.js?v=38",
+        "./landmark.js": "./landmark.js?v=38",
+        "./web-route.js": "./web-route.js?v=38",
+        "./sunset.js": "./sunset.js?v=38",
+        "./architecture.js": "./architecture.js?v=38",
+        "./waterfront.js": "./waterfront.js?v=38"
       }
     }
   </script>
@@ -33,6 +34,12 @@
     <p id="aim">가운데 조준 원을 표면에 맞추고 E를 누르세요.</p>
   </header>
   <div id="cursor" hidden aria-hidden="true"></div>
+  <section id="music-controls" aria-label="배경음악">
+    <button id="music-button" type="button" disabled>음원 선택</button>
+    <a href="https://www.youtube.com/watch?v=ApXoWvfEYVU" target="_blank" rel="noopener noreferrer">Sunflower 듣기</a>
+    <input id="music-file" type="file" accept="audio/*,.mp3,.m4a" hidden>
+    <p id="music-status" role="status" hidden></p>
+  </section>
   <aside aria-label="조작 안내">
     <p><kbd>E</kbd> 누르고 걸기 · 놓아서 비행 <kbd>Shift</kbd> 줄 감기</p>
     <p><kbd>WASD</kbd> 이동·공중 조향 <kbd>Space</kbd> 점프·벽 킥</p>
