@@ -3,7 +3,7 @@ const ROADS = 'city-kit-roads/';
 const TILE = 8;
 const LANDMARK_POSITION = [0, 0, -49];
 const AVENUE_X = 24;
-const AVENUE_SETBACK = 4;
+const AVENUE_TOWER_OFFSET = 20;
 const OUTER_BLOCK_SPANS = [56, 48, 48, 48, 48];
 const AVENUE_BLOCK_SPAN = 48;
 const AVENUE_EXTENSION_ROWS = 0;
@@ -40,6 +40,11 @@ function tower(profile, pos, rotY = 0) {
 
 const crosswalk = ROADS + 'road-crossing.glb';
 const starterRoads = new Set([crosswalk, ROADS + 'road-straight.glb', ROADS + 'road-crossroad-path.glb']);
+const openStarterLots = new Set([
+  '-48,-27', '-12,-27', '12,-27', '48,-27',
+  '-48,27', '-12,27', '12,27', '48,27',
+  '-36,0', '36,0',
+]);
 
 function createStreets(props) {
   const oldCrosswalks = new Map(props.filter(({ model }) => model === crosswalk)
@@ -80,7 +85,7 @@ function createStreets(props) {
   return streets;
 }
 
-function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0, outerOnly = false, staggered = false }) {
+function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0, outerOnly = false }) {
   const lastColumn = streetsX.length - 2;
   const lastRow = streetsZ.length - 2;
   for (let column = 0; column <= lastColumn; column++) {
@@ -88,25 +93,19 @@ function placeBlocks(props, blocks, { x: streetsX, z: streetsZ }, { startRow = 0
       if (outerOnly && column > 0 && column < lastColumn && row > 0 && row < lastRow) continue;
       const left = streetsX[column], right = streetsX[column + 1];
       const north = streetsZ[row], south = streetsZ[row + 1];
-      const width = right - left, depth = south - north;
-      blocks.push({ x: (left + right) / 2, z: (north + south) / 2, width: width - TILE, depth: depth - TILE });
-      const lotsZ = depth < 40 ? [(north + south) / 2] : [north + 13, south - 13];
-      const openBlock = outerOnly && staggered && (column + row) % 3 === 0;
-      const openSide = (Math.floor((column + row) / 3) + row) % 2;
-      for (const [side, lotX] of [left + 13, right - 13].entries()) {
-        const facesAvenue = (side === 0 ? left : right) === AVENUE_X && south > -64;
-        if (openBlock && side === openSide && !facesAvenue) continue;
-        const alongAvenue = !outerOnly && facesAvenue;
-        const x = facesAvenue ? lotX + (side === 0 ? AVENUE_SETBACK : -AVENUE_SETBACK) : lotX;
-        // Leave a clear flight path while keeping a tower on both sides of each avenue block.
-        const lots = staggered && lotsZ.length === 2 ? [(column + row + side) % 2] : lotsZ.keys();
-        for (const lot of lots) {
-          const profile = towerProfiles[(column + 2 * row + side + 3 * lot) % towerProfiles.length];
-          const lotProfile = alongAvenue ? { ...profile, height: 84 + ((row + side) % 3) * 10 } : profile;
-          const z = alongAvenue ? (north + south) / 2 : lotsZ[lot];
-          props.push(tower(lotProfile, [x, 0, z], 90 * ((column + row + side + lot) % 4)));
-        }
+      const centerX = (left + right) / 2, centerZ = (north + south) / 2;
+      blocks.push({ x: centerX, z: centerZ, width: right - left - TILE, depth: south - north - TILE });
+      // Keep the sides of each block open. Stagger the two rows of avenue anchors along Z.
+      let side = 0;
+      if (south > -64) {
+        if (left === AVENUE_X) side = 1;
+        else if (right === AVENUE_X) side = -1;
       }
+      const profile = towerProfiles[(column + 3 * row) % towerProfiles.length];
+      const placement = side ? { ...profile, height: Math.max(profile.height, 73) } : profile;
+      const x = side ? AVENUE_X + side * AVENUE_TOWER_OFFSET : centerX;
+      const z = centerZ + side * 11;
+      props.push(tower(placement, [x, 0, z], 90 * ((column + row) % 4)));
     }
   }
 }
@@ -124,23 +123,24 @@ function createAvenueSidewalks() {
 
 export function createDistrict(starterProps) {
   let buildingIndex = 0;
-  const props = starterProps.filter(({ model }) => !starterRoads.has(model)).map((prop) => {
-    if (!prop.model.includes('/building-')) return prop;
+  const props = starterProps.flatMap((prop) => {
+    if (starterRoads.has(prop.model)) return [];
+    if (!prop.model.includes('/building-')) return [prop];
     const profile = towerProfiles[buildingIndex++ % towerProfiles.length];
+    const [x, , z] = prop.pos;
+    if (openStarterLots.has(`${x},${z}`)) return [];
     // The old commercial row has an 8 m spacing; keep its footprints within their lots.
     const scale = prop.model.startsWith(COMMERCIAL) ? 0.64 : 0.69;
-    return tower({ ...profile, height: profile.height - 12, scale }, prop.pos, prop.rotY);
+    return [tower({ ...profile, height: profile.height - 12, scale }, prop.pos, prop.rotY)];
   });
-  props.push(tower({ variant: 'a', height: 53, scale: 0.8 }, [51, 0, 8]),
-    tower({ variant: 'c', height: 68, scale: 0.9 }, [51, 0, -8]));
 
   const blocks = [];
-  for (const [ring, streets] of streetRings.entries()) {
-    placeBlocks(props, blocks, streets, { outerOnly: true, staggered: ring > 0 });
+  for (const streets of streetRings) {
+    placeBlocks(props, blocks, streets, { outerOnly: true });
   }
-  placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1, staggered: true });
-  props.push(tower(towerProfiles[4], [AVENUE_X - 13 - AVENUE_SETBACK, 0, 51]),
-    tower(towerProfiles[3], [AVENUE_X + 13 + AVENUE_SETBACK, 0, 51], 90));
+  placeBlocks(props, blocks, { x: STREET_X, z: STREET_Z }, { startRow: INNER_STREET_Z.length - 1 });
+  props.push(tower(towerProfiles[4], [AVENUE_X - AVENUE_TOWER_OFFSET, 0, 51]),
+    tower(towerProfiles[3], [AVENUE_X + AVENUE_TOWER_OFFSET, 0, 51], 90));
   return { props, streets: createStreets(starterProps), blocks, avenueSidewalks: createAvenueSidewalks(),
     landmarkPosition: LANDMARK_POSITION };
 }
