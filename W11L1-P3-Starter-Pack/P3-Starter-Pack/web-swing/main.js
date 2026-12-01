@@ -30,14 +30,26 @@ viewport.append(canvas);
 const keys = new Set();
 let ready = false;
 
-function isWebKey(event) {
-  if (event.code === 'KeyE') return true;
-  return (!event.code || event.code === 'Unidentified') && ['e', 'E', 'ㄷ'].includes(event.key);
+// Webs fire with the left mouse button, and only while the pointer is locked to the
+// game: the first click only locks the mouse, so it never launches a web by accident.
+let webHeld = false;
+const isLocked = () => document.pointerLockElement === canvas;
+function letGoOfWeb() {
+  if (!webHeld) return;
+  webHeld = false;
+  if (ready) releaseWeb();
 }
 
 canvas.addEventListener('mousedown', (event) => {
   canvas.focus({ preventScroll: true });
   if (event.button === 2) event.preventDefault();
+  if (event.button !== 0 || !ready || !isLocked() || webHeld) return;
+  webHeld = true;
+  sound.resume();
+  fireWeb();
+});
+addEventListener('mouseup', (event) => {
+  if (event.button === 0) letGoOfWeb();
 });
 canvas.addEventListener('click', async () => {
   if (!ready || document.pointerLockElement === canvas) return;
@@ -49,28 +61,17 @@ canvas.addEventListener('click', async () => {
   }
 });
 document.addEventListener('pointerlockchange', () => {
-  canvas.dataset.mouseLook = String(document.pointerLockElement === canvas);
+  canvas.dataset.mouseLook = String(isLocked());
+  if (!isLocked()) letGoOfWeb();
 });
 addEventListener('mousemove', (event) => {
   if (!ready || (document.pointerLockElement !== canvas && !(event.buttons & 2))) return;
+  if (event.movementX || event.movementY) mouseIdle = 0;
   orbit.yaw -= event.movementX * 0.004;
   orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + event.movementY * 0.004, -0.55, 1.3);
 });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 addEventListener('keydown', (event) => {
-  if (isWebKey(event)) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    if (keys.has('KeyE')) return;
-    keys.add('KeyE');
-    if (ready) {
-      sound.resume();
-      fireWeb();
-    } else {
-      aimLabel.textContent = '로딩 중에는 E를 유지하세요';
-    }
-    return;
-  }
   if (!ready) return;
   sound.resume();
   keys.add(event.code);
@@ -78,13 +79,11 @@ addEventListener('keydown', (event) => {
   if (!event.repeat) handleAction(event.code);
 });
 addEventListener('keyup', (event) => {
-  if (isWebKey(event)) {
-    keys.delete('KeyE');
-    if (ready) releaseWeb();
-  } else keys.delete(event.code);
+  keys.delete(event.code);
 });
 addEventListener('blur', () => {
   keys.clear();
+  letGoOfWeb();
 });
 
 const scene = new THREE.Scene();
@@ -245,6 +244,27 @@ const right = new THREE.Vector3();
 const move = new THREE.Vector3();
 let cameraDistance = 0;
 
+// Action view (V): a closer, lower over-the-shoulder camera that leans into swings,
+// drifts behind the direction of travel while the mouse rests, and shakes on impacts.
+const ACTION_VIEW = { distance: 6.6, shoulder: 0.9, lift: 0.25, pitch: 0.2, fov: 6 };
+let actionView = false;
+let mouseIdle = 0;
+let cameraRoll = 0;
+let shakeTime = 0;
+let shakeStrength = 0;
+const cameraShoulder = new THREE.Vector3();
+function shakeCamera(strength, duration = 0.32) {
+  if (!actionView) return;
+  shakeStrength = Math.max(shakeStrength * (shakeTime > 0 ? 1 : 0), strength);
+  shakeTime = Math.max(shakeTime, duration);
+}
+function toggleActionView() {
+  actionView = !actionView;
+  orbit.pitch = actionView ? ACTION_VIEW.pitch : defaults.pitch;
+  shakeTime = 0;
+  showNotice(actionView ? '액션뷰' : '기본 시점');
+}
+
 function setLookDirection(direction) {
   const cosine = Math.cos(orbit.pitch);
   return direction.set(-Math.sin(orbit.yaw) * cosine, -Math.sin(orbit.pitch), -Math.cos(orbit.yaw) * cosine);
@@ -253,9 +273,21 @@ function setLookDirection(direction) {
 function updateCamera(dt, snap = false) {
   const speed = Math.hypot(motion.velocity.x, motion.velocity.z);
   const blend = snap ? 1 : 1 - Math.exp(-10 * dt);
+  mouseIdle += dt;
+  if (actionView && !motion.grounded && speed > 6 && mouseIdle > 0.8 && !motion.slingshot) {
+    // Ease the view round behind the direction of travel.
+    const travelYaw = Math.atan2(-motion.velocity.x, -motion.velocity.z);
+    const turn = Math.atan2(Math.sin(travelYaw - orbit.yaw), Math.cos(travelYaw - orbit.yaw));
+    orbit.yaw += turn * (1 - Math.exp(-1.4 * dt));
+  }
   cameraPivot.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
   setLookDirection(lookDirection);
-  const desiredDistance = orbit.distance + Math.min(speed * 0.085, 2);
+  if (actionView) {
+    cameraShoulder.set(-lookDirection.z, 0, lookDirection.x).normalize().multiplyScalar(ACTION_VIEW.shoulder);
+    cameraPivot.add(cameraShoulder).y += ACTION_VIEW.lift;
+  }
+  const baseDistance = actionView ? ACTION_VIEW.distance * orbit.distance / defaults.distance : orbit.distance;
+  const desiredDistance = baseDistance + Math.min(speed * (actionView ? 0.06 : 0.085), 2);
   cameraGoal.copy(cameraPivot).addScaledVector(lookDirection, -desiredDistance);
   const wall = firstOnSegment(cameraPivot, cameraGoal, buildingIndex);
   let room = wall ? Math.max(0, wall.distance - 0.45) : desiredDistance;
@@ -267,8 +299,20 @@ function updateCamera(dt, snap = false) {
     THREE.MathUtils.lerp(cameraDistance, room, 1 - Math.exp(-6 * dt)));
   camera.position.copy(cameraPivot).addScaledVector(lookDirection, -cameraDistance);
   camera.lookAt(cameraLookAt.copy(camera.position).add(lookDirection));
+  // Lean with the swing (follows the avatar's bank) and add a short impact shake.
+  const rollGoal = actionView ? -avatar.rotation.z * 0.45 : 0;
+  cameraRoll = snap ? rollGoal : THREE.MathUtils.lerp(cameraRoll, rollGoal, 1 - Math.exp(-4 * dt));
+  if (cameraRoll) camera.rotateZ(cameraRoll);
+  if (shakeTime > 0) {
+    shakeTime -= dt;
+    const amount = shakeStrength * Math.max(0, shakeTime) / 0.32;
+    camera.position.x += (Math.random() - 0.5) * amount;
+    camera.position.y += (Math.random() - 0.5) * amount;
+    camera.rotateZ((Math.random() - 0.5) * amount * 0.04);
+  }
   const launchFov = 10 * slingCameraTime / SLING_CAMERA_TIME;
-  const lookFov = BASE_FOV + Math.min(speed * 0.3, 9) + (motion.diving ? 11 : launchFov);
+  const lookFov = BASE_FOV + (actionView ? ACTION_VIEW.fov : 0) + Math.min(speed * (actionView ? 0.42 : 0.3), actionView ? 14 : 9) +
+    (motion.diving ? 11 : launchFov);
   const fov = THREE.MathUtils.lerp(camera.fov, lookFov, blend);
   if (fov !== camera.fov) {
     camera.fov = fov;
@@ -283,7 +327,9 @@ let noticeTime = 0;
 let wallKickTime = 0;
 let slingCameraTime = 0;
 function aimAtCenter() {
-  aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
+  // In action view the camera sits off the shoulder, so aim along its own centre ray.
+  if (actionView && cameraDistance > 0) aimRay.origin.copy(camera.position);
+  else aimRay.origin.copy(renderPosition).y += AIM_HEIGHT_ABOVE_TORSO;
   setLookDirection(aimRay.direction);
   return findWebTarget(aimRay, motion.position, targetIndex);
 }
@@ -296,8 +342,8 @@ const stateLabels = {
   reeling: '줄 감기',
   slingshot: '슬링샷',
 };
-const aimMessages = { surface: 'E · 줄 걸기', blocked: '표면이 가려짐', miss: '표면을 조준하세요' };
-const nextAimMessages = { surface: 'E 다시 걸기 · Q 두 번째 줄', blocked: '다음 표면이 가려짐', miss: '다음 표면을 조준하세요' };
+const aimMessages = { surface: '클릭 · 줄 걸기', blocked: '표면이 가려짐', miss: '표면을 조준하세요' };
+const nextAimMessages = { surface: '놓고 다시 클릭 · Q 두 번째 줄', blocked: '다음 표면이 가려짐', miss: '다음 표면을 조준하세요' };
 function showNotice(message, duration = 0.95) {
   shotNotice = message;
   noticeTime = duration;
@@ -331,7 +377,7 @@ function toggleSecondWeb() {
     return;
   }
   if (!motion.anchor) {
-    showNotice('E로 먼저 줄을 거세요');
+    showNotice('클릭으로 먼저 줄을 거세요');
     return;
   }
   const aim = aimAtCenter();
@@ -356,8 +402,11 @@ function releaseWeb() {
   }
   const launched = motion.launchSlingshot();
   motion.release();
-  if (launched) slingCameraTime = SLING_CAMERA_TIME;
-  showNotice(launched ? '슬링샷 발사 · E로 연결' : '줄 해제 · E로 다시 연결', 1.4);
+  if (launched) {
+    slingCameraTime = SLING_CAMERA_TIME;
+    shakeCamera(0.45);
+  }
+  showNotice(launched ? '슬링샷 발사 · 클릭으로 연결' : '줄 해제 · 클릭으로 다시 연결', 1.4);
 }
 
 canvas.addEventListener('wheel', (event) => {
@@ -365,7 +414,11 @@ canvas.addEventListener('wheel', (event) => {
 });
 function handleAction(key) {
   if (key === 'Escape' && document.pointerLockElement === canvas) document.exitPointerLock();
-  if (key === 'Space' && motion.jump() === 'wall-kick') wallKickTime = 0.28;
+  if (key === 'Space' && motion.jump() === 'wall-kick') {
+    wallKickTime = 0.28;
+    shakeCamera(0.25);
+  }
+  if (key === 'KeyV') toggleActionView();
   if (key === 'KeyQ') toggleSecondWeb();
   if (key === 'KeyF') motion.startDive();
   if (key === 'KeyM') {
@@ -374,11 +427,12 @@ function handleAction(key) {
   }
   if (key === 'KeyC') {
     Object.assign(orbit, defaults);
+    if (actionView) orbit.pitch = ACTION_VIEW.pitch;
     orbit.yaw = Math.atan2(-Math.sin(avatar.rotation.y), -Math.cos(avatar.rotation.y));
     updateCamera(0, true);
   }
   if (key === 'KeyR') {
-    if (motion.anchor) showNotice('E를 놓고 R로 복귀');
+    if (motion.anchor) showNotice('클릭을 놓고 R로 복귀');
     else reset();
   }
 }
@@ -452,11 +506,11 @@ function showHUD(reeling) {
     statusValue.hidden = !value;
   }
   let hint = (motion.anchor ? nextAimMessages : aimMessages)[aimKind];
-  if (motion.diving && aimKind === 'surface') hint = 'E · 스윙 전환';
+  if (motion.diving && aimKind === 'surface') hint = '클릭 · 스윙 전환';
   if (motion.canWallKick) hint = 'Space · 벽 킥';
-  if (motion.slingshot) hint = 'S 당기기 · E 놓아 발사 · Q 취소';
+  if (motion.slingshot) hint = 'S 당기기 · 클릭 놓아 발사 · Q 취소';
   if (noticeTime > 0) hint = shotNotice;
-  if (!document.hasFocus()) hint = '화면 클릭 · 조작 계속';
+  if (!isLocked()) hint = '화면을 클릭해 마우스를 잠그세요';
   if (aimLabel.textContent !== hint) aimLabel.textContent = hint;
   const speed = String(Math.round(motion.velocity.length() * 3.6));
   if (speedLabel.textContent !== speed) {
@@ -472,6 +526,7 @@ function reset() {
   motion.reset();
   renderPosition.copy(motion.position);
   Object.assign(orbit, defaults);
+  if (actionView) orbit.pitch = ACTION_VIEW.pitch;
   avatar.rotation.set(0, Math.PI + defaults.yaw, 0);
   noticeTime = 0;
   wallKickTime = 0;
@@ -484,7 +539,6 @@ function reset() {
 reset();
 ready = true;
 cursor.hidden = false;
-if (keys.has('KeyE')) fireWeb();
 
 const MIN_RENDER_SCALE = 0.65;
 const RENDER_SAMPLE_TIME = 0.7;
@@ -534,6 +588,7 @@ renderer.setAnimationLoop((time) => {
   const reeling = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const abilities = { charge: keys.has('KeyS') };
   const wasGrounded = motion.grounded;
+  const landingSpeed = -motion.velocity.y;
   updateWater(dt);
   while (accumulator + 1e-10 >= STEP) {
     motion.step(STEP, move, reeling, abilities);
@@ -545,7 +600,10 @@ renderer.setAnimationLoop((time) => {
     }
   }
   renderPosition.lerpVectors(motion.previousPosition, motion.position, Math.max(0, accumulator / STEP));
-  if (!wasGrounded && motion.grounded) sound.play('step_hard');
+  if (!wasGrounded && motion.grounded) {
+    sound.play('step_hard');
+    shakeCamera(Math.min(0.5, landingSpeed * 0.018));
+  }
   updateAvatar(dt);
   updateCamera(dt);
   drawWeb(dt, reeling);
