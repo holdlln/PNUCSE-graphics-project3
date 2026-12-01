@@ -42,13 +42,23 @@ function edgePoints(box, from, to) {
   return points;
 }
 
+// The real solid blocks of a surface: the tiers of a stepped tower rather than its
+// overall bounding box, so the web wraps the actual floor edges instead of empty air.
+function solidSections(surface) {
+  return surface.sections ?? [surface.bounds];
+}
+
 function shortestDetour(from, to, obstacle, buildings) {
-  const box = obstacle.bounds.clone().expandByScalar(EDGE_CLEARANCE);
-  box.min.y = Math.max(box.min.y, EDGE_CLEARANCE);
-  const region = box.clone().expandByPoint(from).expandByPoint(to);
+  const region = obstacle.bounds.clone().expandByPoint(from).expandByPoint(to);
   const nearby = buildings.filter(({ bounds }) => bounds.intersectsBox(region));
-  const candidates = edgePoints(box, from, to)
-    .filter(({ point }) => !nearby.some(({ bounds }) => bounds.containsPoint(point)));
+  const solids = nearby.flatMap(solidSections);
+  const candidates = solidSections(obstacle)
+    .flatMap((section) => {
+      const box = section.clone().expandByScalar(EDGE_CLEARANCE);
+      box.min.y = Math.max(box.min.y, EDGE_CLEARANCE);
+      return edgePoints(box, from, to);
+    })
+    .filter(({ point }) => !solids.some((section) => section.containsPoint(point)));
   // A visibility graph around this building. Edge weights are physical lengths.
   const points = [from, to, ...candidates.map(({ point }) => point)];
   const lengths = points.map(() => Infinity);

@@ -125,6 +125,8 @@ export async function loadCity(scene, renderer) {
     const surface = meshSurface(obj, obj.name);
     if (design) {
       surface.collisionBounds = design.sections.map(box => box.clone().applyMatrix4(obj.matrixWorld));
+      // The web wraps these tiers; rooftop props below only add collision.
+      surface.sections = [...surface.collisionBounds];
       const roof = surface.collisionBounds.reduce((top, box) => (box.max.y > top.max.y ? box : top));
       const seed = (Math.imul(Math.round(desc.pos[0]) + 911, 73856093) ^ Math.imul(Math.round(desc.pos[2]) + 157, 19349663)) >>> 0;
       const { objects, solids } = decorateRoof(roof, desc.height > 60, seed);
